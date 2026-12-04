@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth overflow-x-hidden">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Unload Ollama &amp; MLX VRAM on Apple Silicon Mac (1-Click)</title>
+  <meta name="description" content="Free Unified Memory and purge stuck Ollama, llama.cpp, MLX, and ComfyUI runners on M1-M4 Macs in 1 click using CoreDeck.">
+  <link rel="canonical" href="https://armako.co.uk/coredeck/unload-ollama-vram-mac/">
+  <link rel="alternate" hreflang="en" href="https://armako.co.uk/coredeck/unload-ollama-vram-mac/">
+  <link rel="alternate" hreflang="en-GB" href="https://armako.co.uk/coredeck/unload-ollama-vram-mac/">
+  <link rel="alternate" hreflang="pl" href="https://armako.co.uk/coredeck/unload-ollama-vram-mac/">
+  <link rel="alternate" hreflang="x-default" href="https://armako.co.uk/coredeck/unload-ollama-vram-mac/">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://armako.co.uk/coredeck/unload-ollama-vram-mac/">
+  <meta property="og:title" content="Unload Ollama &amp; MLX VRAM on Apple Silicon Mac (1-Click)">
+  <meta property="og:description" content="Free Unified Memory and purge stuck Ollama, llama.cpp, MLX, and ComfyUI runners on M1-M4 Macs in 1 click using CoreDeck.">
+  <meta property="og:image" content="https://armako.co.uk/coredeck/vps-manager-v22.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Unload Ollama &amp; MLX VRAM on Apple Silicon Mac (1-Click)">
+  <meta name="twitter:description" content="Free Unified Memory and purge stuck Ollama, llama.cpp, MLX, and ComfyUI runners on M1-M4 Macs in 1 click using CoreDeck.">
+  <meta name="twitter:image" content="https://armako.co.uk/coredeck/vps-manager-v22.jpg">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "CoreDeck",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "macOS 13.0+ (Apple Silicon)",
+      "softwareVersion": "2.2.0",
+      "url": "https://armako.co.uk/coredeck/",
+      "downloadUrl": "https://armako.co.uk/coredeck/CoreDeck-Installer.dmg",
+      "offers": {
+        "@type": "Offer",
+        "price": "14.99",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock"
+      }
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Unload Ollama & MLX VRAM on Apple Silicon in 1 Click.",
+      "description": "Free Unified Memory and purge stuck Ollama, llama.cpp, MLX, and ComfyUI runners on M1-M4 Macs in 1 click using CoreDeck.",
+      "url": "https://armako.co.uk/coredeck/unload-ollama-vram-mac/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "author": {
+        "@type": "Organization",
+        "name": "ARMAKO Ltd",
+        "url": "https://armako.co.uk/"
+      },
+      "about": {
+        "@type": "SoftwareApplication",
+        "name": "CoreDeck"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "ARMAKO",
+          "item": "https://armako.co.uk/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "CoreDeck",
+          "item": "https://armako.co.uk/coredeck/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Unload Ollama & MLX VRAM on Apple Silicon in 1 Click.",
+          "item": "https://armako.co.uk/coredeck/unload-ollama-vram-mac/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Why does Ollama still hold RAM after closing a chat window on Mac?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Ollama caches loaded model weights in Apple Silicon Unified Memory for a default keep-alive window, and crashed Metal runners can linger. CoreDeck sends `keep_alive: 0` and lets you inspect or kill active AI processes directly from the menu bar."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Which local AI engines does CoreDeck recognize?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "CoreDeck tracks Ollama (`ollama_llama_server`), `llama-server`, Apple `mlx_lm`, LM Studio (`lms-server`), `whisper-metal`, `comfyui`, and `vllm`."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" type="image/png" href="../app-icon.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            deckDark: '#07090e',
+            deckCard: '#0d111a',
+            deckBorder: '#1e2638',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-deckDark text-slate-100 font-sans selection:bg-cyan-500 selection:text-black min-h-screen overflow-x-hidden w-full relative">
+  <header class="relative z-20 border-b border-slate-800/80 backdrop-blur-md bg-deckDark/85 sticky top-0">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <a href="../" class="flex items-center gap-2.5 shrink-0">
+        <img src="../app-icon.png" alt="CoreDeck App Icon" class="w-8 h-8 rounded-xl object-contain">
+        <span class="font-mono font-black tracking-wider text-sm sm:text-base">COREDECK</span>
+        <span class="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-1.5 py-0.5 rounded-full">v2.2</span>
+      </a>
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <a href="../CoreDeck-Installer.dmg" download class="text-xs font-mono font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+          Download DMG
+        </a>
+        <a id="headerProBtn" href="https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02" class="text-xs font-mono font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-400 to-amber-500 text-black">
+          ★ Get Pro
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-12">
+    <nav class="text-xs font-mono text-slate-400 flex items-center gap-2">
+      <a href="https://armako.co.uk/" class="hover:text-cyan-400">ARMAKO</a>
+      <span>/</span>
+      <a href="../" class="hover:text-cyan-400">CoreDeck</a>
+      <span>/</span>
+      <span class="text-cyan-400">unload-ollama-vram-mac</span>
+    </nav>
+
+    <section class="text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 text-xs font-mono mb-5">
+        <span>🧠 Apple Silicon Unified Memory &amp; AI VRAM Recovery</span>
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white max-w-4xl mx-auto leading-tight">
+        Unload Ollama &amp; MLX VRAM on Apple Silicon in 1 Click.
+      </h1>
+      <p class="mt-4 text-sm sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
+        Local LLMs keep gigabytes of Unified Memory pinned after prompts finish. CoreDeck gracefully unloads Ollama models via API and terminates stale Metal runners before macOS hits swap thrashing.
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a href="../CoreDeck-Installer.dmg" download class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-sm">
+          Download Free DMG (3.2 MB)
+        </a>
+        <a id="heroProBtn" href="https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
+          Get Pro Lifetime ($9.99 Promo)
+        </a>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Graceful Ollama Unload (`keep_alive: 0`)</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Calls `http://localhost:11434/api/generate` cleanly so loaded weights release immediately without corrupting state.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Universal AI Runner Killer</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Detects and stops orphaned `ollama_llama_server`, `llama-server`, `mlx_lm`, `lms-server`, `whisper-metal`, `comfyui`, and `vllm` processes.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Darwin VM Pressure &amp; Sync</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Flushes inactive file buffers via `Darwin.sync()` and triggers native memory pressure release so Metal caches clear safely.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Live Swap &amp; Memory Pig Alerts</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Turns your menu bar status from 🟢 to ⚡ or 🔥 before heavy local models freeze your MacBook.</p>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-800 bg-deckCard/90 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800">
+        <h2 class="text-lg font-bold text-white">Side-by-Side Comparison</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm font-mono">
+          <thead class="bg-slate-900/90 text-slate-300">
+            <tr>
+              <th class="py-3 px-4">Capability</th>
+              <th class="py-3 px-4 text-cyan-400">CoreDeck v2.2</th>
+              <th class="py-3 px-4">Traditional Tools / Manual</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Ollama Model Unload</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">1-Click Menu Bar (`keep_alive: 0`)</td>
+            <td class="py-3 px-4 text-slate-400">Manual curl / terminal restart</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Orphaned `mlx_lm` / `llama-server`</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Auto-detected &amp; killable in HUD</td>
+            <td class="py-3 px-4 text-slate-400">Manual `ps aux | grep` + `kill -9`</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Unified Memory &amp; Swap Telemetry</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Live Mach kernel bar &amp; top 5 hogs</td>
+            <td class="py-3 px-4 text-slate-400">Separate Activity Monitor window</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Inactive Cache Flush</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">1-Click `Darwin.sync()` + VM purge</td>
+            <td class="py-3 px-4 text-slate-400">Manual CLI command</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
+      <h2 class="text-sm font-mono font-bold text-cyan-400 mb-3">What CoreDeck automates for local AI workflows</h2>
+      <pre class="p-4 rounded-xl bg-black/60 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto"><code># Equivalent manual Ollama unload + runner check automated by CoreDeck:
+curl -s http://localhost:11434/api/generate -d &#x27;{&quot;model&quot;:&quot;&lt;active&gt;&quot;,&quot;keep_alive&quot;:0}&#x27;
+# Plus instant detection of mlx_lm, llama-server, lms-server, comfyui, vllm</code></pre>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="text-2xl font-black text-white">Frequently Asked Questions</h2>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+          <h3 class="font-bold text-white text-sm">Why does Ollama still hold RAM after closing a chat window on Mac?</h3>
+          <p class="text-slate-400 mt-2 leading-relaxed">Ollama caches loaded model weights in Apple Silicon Unified Memory for a default keep-alive window, and crashed Metal runners can linger. CoreDeck sends `keep_alive: 0` and lets you inspect or kill active AI processes directly from the menu bar.</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+          <h3 class="font-bold text-white text-sm">Which local AI engines does CoreDeck recognize?</h3>
+          <p class="text-slate-400 mt-2 leading-relaxed">CoreDeck tracks Ollama (`ollama_llama_server`), `llama-server`, Apple `mlx_lm`, LM Studio (`lms-server`), `whisper-metal`, `comfyui`, and `vllm`.</p>
+        </div>
+    </section>
+
+    <section class="space-y-3 pt-4 border-t border-slate-800/80">
+      <h2 class="text-sm font-mono font-bold text-slate-300 uppercase tracking-wider">More CoreDeck Guides</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <a href="../istat-menus-alternative/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → CoreDeck vs iStat Menus
+          </a>
+          <a href="../mac-vps-ssh-monitor/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Monitor Remote Linux VPS from macOS Menu Bar over SSH (Zero Agent)
+          </a>
+          <a href="../amphetamine-alternative-battery-guard/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Amphetamine Alternative for MacBook with 30% Battery Sentinel Guard
+          </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="relative z-10 border-t border-slate-800/80 py-8 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2">
+        <img src="../app-icon.png" class="w-5 h-5 rounded-md object-contain" alt="CoreDeck">
+        <span class="font-bold text-slate-400">CoreDeck</span>
+        <span>• Developed by Armako Limited</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <a href="../" class="hover:text-cyan-400">CoreDeck Home</a>
+        <a href="../CoreDeck-Installer.dmg" download class="hover:text-cyan-400">Download DMG</a>
+        <a href="../privacy.html" class="hover:text-cyan-400">Privacy Policy</a>
+        <a href="../terms.html" class="hover:text-cyan-400">Terms of Service</a>
+        <a href="https://armako.co.uk" class="hover:text-cyan-400">Armako.co.uk</a>
+      </div>
+    </div>
+  </footer>
+  <script>
+    (function() {
+      const now = new Date();
+      const promoActive = now <= new Date('2026-12-31T23:59:59Z');
+      const url = promoActive ? 'https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02' : 'https://buy.stripe.com/bJecN68U58wc8IS1Wn3AY01';
+      const heroBtn = document.getElementById('heroProBtn');
+      const headerBtn = document.getElementById('headerProBtn');
+      if (!promoActive && heroBtn) heroBtn.textContent = 'Get Pro Lifetime ($14.99)';
+      [heroBtn, headerBtn].forEach(el => { if (el) el.href = url; });
+    })();
+  </script>
+</body>
+</html>

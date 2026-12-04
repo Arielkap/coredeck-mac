@@ -25,40 +25,57 @@
 * Smart recognition of AI models (Ollama, PyTorch), browsers (Arc, Chrome, Safari), and dev tools (Docker, Xcode, agy).
 * Direct **TERM** (graceful) and **KILL** (forced `SIGKILL`) buttons per process.
 
-### 4. Emergency Action Controls
-* **Flush Cache:** Runs filesystem and page cache sync (`Darwin.sync()`).
-* **Eject AI VRAM:** Connects to local Ollama API (`localhost:11434`) and unloads all models currently occupying unified VRAM (`keep_alive: 0`).
+### 4. Emergency Action Controls (AI VRAM & Cache Purge)
+* **Flush Cache:** Runs filesystem and page cache sync (`Darwin.sync()`) and relieves inactive Metal/page pressure.
+* **Eject AI VRAM / Runner Killer:** Connects to local Ollama API (`localhost:11434`, `keep_alive: 0`) and cleanly terminates runaway local AI runners (`ollama_llama_server`, `llama-server`, `mlx_lm`, `lms-server`, `whisper-metal`, `comfyui`, `vllm`).
 
-### 5. Fleet Telemetry & Multi-Server Manager (Dual Mode)
-* **Mode 1: Direct SSH Connection (Zero-Setup for Fresh Servers):**
-  * Connects directly using standard SSH credentials from Hostinger / Hetzner / AWS / DigitalOcean (Host/IP, Port, User, Password or SSH Key).
-  * Zero software to install on the remote machine – extracts native Linux telemetry (`/proc`) via OpenSSH.
-* **Mode 2: HTTP Agent (1-Liner Script):**
-  * One-command automated installer (`tools/install_agent.sh`) deploying a lightweight systemd micro-daemon on port 9123.
-  * Token-based authentication (`X-API-Key` / `Bearer`).
-* Multi-server profile management and live switcher directly from the HUD.
-* Built-in connection test diagnostic tool.
+### 5. Native Coffee Mode + 30% Battery Sentinel Guard
+* Zero-CPU anti-sleep via native Darwin `IOPMAssertionCreateWithName` (`15m`, `30m`, `1h`, `2h`, `∞`).
+* **Battery Sentinel (`IOKit.ps`):** Automatically releases the sleep assertion and sends a macOS notification if battery drops to `<= 30%` on battery power.
+
+### 6. Fleet Telemetry & Multi-Server VPS Manager (v2.2, Dual Mode)
+* **Dedicated VPS Manager Window:** Manage unlimited Linux VPS nodes with **Magic Paste**, macOS **Keychain** credential storage, live `stderr` diagnostics, and English/Polish (`EN`/`PL`) switching.
+* **Mode 1: Direct SSH Connection (Zero-Setup):** Connects over native OpenSSH (Hetzner / AWS / DigitalOcean / Ubuntu / Debian) and reads `/proc` in ~15ms with zero remote software required.
+* **Mode 2: HTTP Agent (1-Liner Script):** One-command installer (`tools/install_agent.sh`) deploying a lightweight systemd micro-daemon on port 9123 (`X-API-Key` / `Bearer`).
+
+---
+
+## 🆚 Why CoreDeck vs iStat Menus / Stats / Amphetamine?
+
+| Feature | CoreDeck (`v2.2`) | iStat Menus | Stats (OSS) | Amphetamine |
+| :--- | :---: | :---: | :---: | :---: |
+| **Native Swift 6 / Apple Silicon Footprint** | **768 KB** | ~120 MB+ | ~40 MB | ~25 MB |
+| **1-Click Ollama / MLX VRAM Eject** | **Yes** | No | No | No |
+| **SSH Linux VPS Monitor (Zero-Agent)** | **Yes** | No | No | No |
+| **Coffee Mode + 30% Battery Sentinel** | **Yes** | No | No | Partial |
+| **Pricing Model** | **Free Tier / Lifetime** | Paid Upgrade Cycles | Free | Free |
 
 ---
 
 ## 📥 Download & Installation
 
-### Option 1: Direct DMG (Recommended)
-Download the signed installer DMG directly from the official website:
-**[https://armako.co.uk/coredeck/](https://armako.co.uk/coredeck/)**
-
-Direct download link:
-* **[CoreDeck-Installer.dmg](https://armako.co.uk/coredeck/CoreDeck-Installer.dmg)** (3.1 MB, Apple Silicon Native)
-* SHA256: `525e399770f144d3f93a18b123db2452d522e095ea3287ef8e2bce78bc014749`
-
-### Option 2: Homebrew
-```bash
-brew install --cask coredeck
-```
-Or via custom tap:
+### Option 1: Homebrew Tap (Recommended)
 ```bash
 brew install --cask Arielkap/tap/coredeck
 ```
+Or 2-step tap:
+```bash
+brew tap Arielkap/tap
+brew install --cask coredeck
+```
+
+### Option 2: Direct Signed DMG
+Download from the official page: **[https://armako.co.uk/coredeck/](https://armako.co.uk/coredeck/)**
+* **[CoreDeck-Installer.dmg](https://armako.co.uk/coredeck/CoreDeck-Installer.dmg)** (3.2 MB, Apple Silicon Native)
+* SHA256: `525e399770f144d3f93a18b123db2452d522e095ea3287ef8e2bce78bc014749`
+
+---
+
+## 📚 Guides & Documentation
+* [CoreDeck vs iStat Menus — Lightweight Apple Silicon Alternative](https://armako.co.uk/coredeck/istat-menus-alternative/)
+* [How to Unload Ollama & MLX VRAM on Apple Silicon Macs](https://armako.co.uk/coredeck/unload-ollama-vram-mac/)
+* [Monitor Remote Linux VPS from macOS Menu Bar over SSH](https://armako.co.uk/coredeck/mac-vps-ssh-monitor/)
+* [Amphetamine Alternative with 30% Battery Sentinel Guard](https://armako.co.uk/coredeck/amphetamine-alternative-battery-guard/)
 
 ---
 

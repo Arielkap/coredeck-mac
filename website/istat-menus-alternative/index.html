@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth overflow-x-hidden">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>CoreDeck vs iStat Menus — Native Swift 6 Apple Silicon HUD</title>
+  <meta name="description" content="Fast iStat Menus alternative for Apple Silicon Macs. CoreDeck is a 768 KB Swift 6 menu bar HUD with 1-click Ollama VRAM purge and SSH VPS monitor.">
+  <link rel="canonical" href="https://armako.co.uk/coredeck/istat-menus-alternative/">
+  <link rel="alternate" hreflang="en" href="https://armako.co.uk/coredeck/istat-menus-alternative/">
+  <link rel="alternate" hreflang="en-GB" href="https://armako.co.uk/coredeck/istat-menus-alternative/">
+  <link rel="alternate" hreflang="pl" href="https://armako.co.uk/coredeck/istat-menus-alternative/">
+  <link rel="alternate" hreflang="x-default" href="https://armako.co.uk/coredeck/istat-menus-alternative/">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://armako.co.uk/coredeck/istat-menus-alternative/">
+  <meta property="og:title" content="CoreDeck vs iStat Menus — Native Swift 6 Apple Silicon HUD">
+  <meta property="og:description" content="Fast iStat Menus alternative for Apple Silicon Macs. CoreDeck is a 768 KB Swift 6 menu bar HUD with 1-click Ollama VRAM purge and SSH VPS monitor.">
+  <meta property="og:image" content="https://armako.co.uk/coredeck/vps-manager-v22.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="CoreDeck vs iStat Menus — Native Swift 6 Apple Silicon HUD">
+  <meta name="twitter:description" content="Fast iStat Menus alternative for Apple Silicon Macs. CoreDeck is a 768 KB Swift 6 menu bar HUD with 1-click Ollama VRAM purge and SSH VPS monitor.">
+  <meta name="twitter:image" content="https://armako.co.uk/coredeck/vps-manager-v22.jpg">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "CoreDeck",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "macOS 13.0+ (Apple Silicon)",
+      "softwareVersion": "2.2.0",
+      "url": "https://armako.co.uk/coredeck/",
+      "downloadUrl": "https://armako.co.uk/coredeck/CoreDeck-Installer.dmg",
+      "offers": {
+        "@type": "Offer",
+        "price": "14.99",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock"
+      }
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "The Lightweight Apple Silicon Alternative to iStat Menus.",
+      "description": "Fast iStat Menus alternative for Apple Silicon Macs. CoreDeck is a 768 KB Swift 6 menu bar HUD with 1-click Ollama VRAM purge and SSH VPS monitor.",
+      "url": "https://armako.co.uk/coredeck/istat-menus-alternative/",
+      "datePublished": "2026-12-04",
+      "dateModified": "2026-12-04",
+      "author": {
+        "@type": "Organization",
+        "name": "ARMAKO Ltd",
+        "url": "https://armako.co.uk/"
+      },
+      "about": {
+        "@type": "SoftwareApplication",
+        "name": "CoreDeck"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "ARMAKO",
+          "item": "https://armako.co.uk/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "CoreDeck",
+          "item": "https://armako.co.uk/coredeck/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "The Lightweight Apple Silicon Alternative to iStat Menus.",
+          "item": "https://armako.co.uk/coredeck/istat-menus-alternative/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Why switch from iStat Menus or Stats to CoreDeck on Apple Silicon?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "CoreDeck focuses on modern Apple Silicon workflows: Unified Memory pressure, SSD swap thrashing, instant Ollama/MLX VRAM recovery, Coffee Mode with a 30% battery guard, and remote Linux VPS SSH telemetry inside a 768 KB native SwiftUI menu bar app."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does CoreDeck work without paying upfront?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. CoreDeck includes a Free Forever evaluation tier covering Unified Memory, SWAP, APFS disk space, Top 3 memory hogs, and 1 remote VPS node."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" type="image/png" href="../app-icon.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            deckDark: '#07090e',
+            deckCard: '#0d111a',
+            deckBorder: '#1e2638',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-deckDark text-slate-100 font-sans selection:bg-cyan-500 selection:text-black min-h-screen overflow-x-hidden w-full relative">
+  <header class="relative z-20 border-b border-slate-800/80 backdrop-blur-md bg-deckDark/85 sticky top-0">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <a href="../" class="flex items-center gap-2.5 shrink-0">
+        <img src="../app-icon.png" alt="CoreDeck App Icon" class="w-8 h-8 rounded-xl object-contain">
+        <span class="font-mono font-black tracking-wider text-sm sm:text-base">COREDECK</span>
+        <span class="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-1.5 py-0.5 rounded-full">v2.2</span>
+      </a>
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <a href="../CoreDeck-Installer.dmg" download class="text-xs font-mono font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+          Download DMG
+        </a>
+        <a id="headerProBtn" href="https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02" class="text-xs font-mono font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-400 to-amber-500 text-black">
+          ★ Get Pro
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-12">
+    <nav class="text-xs font-mono text-slate-400 flex items-center gap-2">
+      <a href="https://armako.co.uk/" class="hover:text-cyan-400">ARMAKO</a>
+      <span>/</span>
+      <a href="../" class="hover:text-cyan-400">CoreDeck</a>
+      <span>/</span>
+      <span class="text-cyan-400">istat-menus-alternative</span>
+    </nav>
+
+    <section class="text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 text-xs font-mono mb-5">
+        <span>⚡ iStat Menus &amp; Stats Alternative • Native Swift 6</span>
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white max-w-4xl mx-auto leading-tight">
+        The Lightweight Apple Silicon Alternative to iStat Menus.
+      </h1>
+      <p class="mt-4 text-sm sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
+        Built purely in Swift 6 and SwiftUI for M1, M2, M3, and M4 Macs. Zero Electron, zero background bloat, plus native AI VRAM ejection and SSH VPS monitoring that traditional system monitors lack.
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a href="../CoreDeck-Installer.dmg" download class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-sm">
+          Download Free DMG (3.2 MB)
+        </a>
+        <a id="heroProBtn" href="https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
+          Get Pro Lifetime ($9.99 Promo)
+        </a>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">768 KB Binary Footprint</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Reads Darwin Mach kernel counters (`host_statistics64`, `sysctl vm.swapusage`) directly without heavy helper daemons.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">AI &amp; LLM Native Controls</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Includes 1-click Ollama/MLX VRAM unload (`keep_alive: 0`) and runner killer for `llama-server`, `mlx_lm`, and `comfyui`.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">One-Time Lifetime License</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">No recurring upgrade subscriptions — free evaluation tier forever or $9.99 promo / $14.99 lifetime Pro key.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Built-In SSH VPS Monitor</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Monitor remote Ubuntu, Debian, Hetzner, or AWS nodes from the same menu bar HUD in 15ms over native OpenSSH.</p>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-800 bg-deckCard/90 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800">
+        <h2 class="text-lg font-bold text-white">Side-by-Side Comparison</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm font-mono">
+          <thead class="bg-slate-900/90 text-slate-300">
+            <tr>
+              <th class="py-3 px-4">Capability</th>
+              <th class="py-3 px-4 text-cyan-400">CoreDeck v2.2</th>
+              <th class="py-3 px-4">Traditional Tools / Manual</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Apple Silicon Native Binary Size</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">768 KB (Swift 6 + SwiftUI)</td>
+            <td class="py-3 px-4 text-slate-400">~120 MB+ (Multi-daemon suite)</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">1-Click Ollama / MLX VRAM Purge</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Included (API + Runner Killer)</td>
+            <td class="py-3 px-4 text-slate-400">Not supported</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Remote Linux VPS Monitor via SSH</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Included (Zero remote agent)</td>
+            <td class="py-3 px-4 text-slate-400">Not supported</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Coffee Mode + 30% Battery Guard</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Included (IOKit.ps Sentinel)</td>
+            <td class="py-3 px-4 text-slate-400">Not supported</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Pricing Structure</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Free Tier / $14.99 Lifetime</td>
+            <td class="py-3 px-4 text-slate-400">Paid per major release cycle</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
+      <h2 class="text-sm font-mono font-bold text-cyan-400 mb-3">Install via Homebrew Tap in 5 seconds</h2>
+      <pre class="p-4 rounded-xl bg-black/60 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto"><code>brew install --cask Arielkap/tap/coredeck</code></pre>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="text-2xl font-black text-white">Frequently Asked Questions</h2>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+          <h3 class="font-bold text-white text-sm">Why switch from iStat Menus or Stats to CoreDeck on Apple Silicon?</h3>
+          <p class="text-slate-400 mt-2 leading-relaxed">CoreDeck focuses on modern Apple Silicon workflows: Unified Memory pressure, SSD swap thrashing, instant Ollama/MLX VRAM recovery, Coffee Mode with a 30% battery guard, and remote Linux VPS SSH telemetry inside a 768 KB native SwiftUI menu bar app.</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+          <h3 class="font-bold text-white text-sm">Does CoreDeck work without paying upfront?</h3>
+          <p class="text-slate-400 mt-2 leading-relaxed">Yes. CoreDeck includes a Free Forever evaluation tier covering Unified Memory, SWAP, APFS disk space, Top 3 memory hogs, and 1 remote VPS node.</p>
+        </div>
+    </section>
+
+    <section class="space-y-3 pt-4 border-t border-slate-800/80">
+      <h2 class="text-sm font-mono font-bold text-slate-300 uppercase tracking-wider">More CoreDeck Guides</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <a href="../unload-ollama-vram-mac/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Unload Ollama &amp; MLX VRAM on Apple Silicon Mac (1-Click)
+          </a>
+          <a href="../mac-vps-ssh-monitor/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Monitor Remote Linux VPS from macOS Menu Bar over SSH (Zero Agent)
+          </a>
+          <a href="../amphetamine-alternative-battery-guard/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Amphetamine Alternative for MacBook with 30% Battery Sentinel Guard
+          </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="relative z-10 border-t border-slate-800/80 py-8 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2">
+        <img src="../app-icon.png" class="w-5 h-5 rounded-md object-contain" alt="CoreDeck">
+        <span class="font-bold text-slate-400">CoreDeck</span>
+        <span>• Developed by Armako Limited</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <a href="../" class="hover:text-cyan-400">CoreDeck Home</a>
+        <a href="../CoreDeck-Installer.dmg" download class="hover:text-cyan-400">Download DMG</a>
+        <a href="../privacy.html" class="hover:text-cyan-400">Privacy Policy</a>
+        <a href="../terms.html" class="hover:text-cyan-400">Terms of Service</a>
+        <a href="https://armako.co.uk" class="hover:text-cyan-400">Armako.co.uk</a>
+      </div>
+    </div>
+  </footer>
+  <script>
+    (function() {
+      const now = new Date();
+      const promoActive = now <= new Date('2026-12-31T23:59:59Z');
+      const url = promoActive ? 'https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02' : 'https://buy.stripe.com/bJecN68U58wc8IS1Wn3AY01';
+      const heroBtn = document.getElementById('heroProBtn');
+      const headerBtn = document.getElementById('headerProBtn');
+      if (!promoActive && heroBtn) heroBtn.textContent = 'Get Pro Lifetime ($14.99)';
+      [heroBtn, headerBtn].forEach(el => { if (el) el.href = url; });
+    })();
+  </script>
+</body>
+</html>
