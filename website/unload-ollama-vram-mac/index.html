@@ -137,7 +137,7 @@
         <a href="../CoreDeck-Installer.dmg" download class="text-xs font-mono font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
           Download DMG
         </a>
-        <a id="headerProBtn" href="https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02" class="text-xs font-mono font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-400 to-amber-500 text-black">
+        <a id="headerProBtn" href="https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03" class="text-xs font-mono font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-400 to-amber-500 text-black">
           ★ Get Pro
         </a>
       </div>
@@ -167,8 +167,8 @@
         <a href="../CoreDeck-Installer.dmg" download class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-sm">
           Download Free DMG (3.2 MB)
         </a>
-        <a id="heroProBtn" href="https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
-          Get Pro Lifetime ($9.99 Promo)
+        <a id="heroProBtn" href="https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
+          🎄 Christmas Sale ($7.99)
         </a>
       </div>
     </section>
@@ -286,7 +286,7 @@ curl -s http://localhost:11434/api/generate -d &#x27;{&quot;model&quot;:&quot;&l
     (function() {
       const now = new Date();
       const promoActive = now <= new Date('2026-12-31T23:59:59Z');
-      const url = promoActive ? 'https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02' : 'https://buy.stripe.com/bJecN68U58wc8IS1Wn3AY01';
+      const url = promoActive ? 'https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03' : 'https://buy.stripe.com/bJecN68U58wc8IS1Wn3AY01';
       const heroBtn = document.getElementById('heroProBtn');
       const headerBtn = document.getElementById('headerProBtn');
       if (!promoActive && heroBtn) heroBtn.textContent = 'Get Pro Lifetime ($14.99)';

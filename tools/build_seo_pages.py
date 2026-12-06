@@ -13,7 +13,7 @@ from typing import Dict, List, Tuple
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEBSITE_DIR = ROOT_DIR / "website"
 BASE_URL = "https://armako.co.uk/coredeck"
-PROMO_STRIPE_URL = "https://buy.stripe.com/4gM3cw8U59AgcZ858z3AY02"
+PROMO_STRIPE_URL = "https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03"
 REGULAR_STRIPE_URL = "https://buy.stripe.com/bJecN68U58wc8IS1Wn3AY01"
 
 
@@ -50,7 +50,7 @@ PAGES: List[SeoPageSpec] = [
         key_points=[
             ("768 KB Binary Footprint", "Reads Darwin Mach kernel counters (`host_statistics64`, `sysctl vm.swapusage`) directly without heavy helper daemons."),
             ("AI & LLM Native Controls", "Includes 1-click Ollama/MLX VRAM unload (`keep_alive: 0`) and runner killer for `llama-server`, `mlx_lm`, and `comfyui`."),
-            ("One-Time Lifetime License", "No recurring upgrade subscriptions — free evaluation tier forever or $9.99 promo / $14.99 lifetime Pro key."),
+            ("One-Time Lifetime License", "No recurring upgrade subscriptions — free evaluation tier forever or $7.99 Christmas Sale / $14.99 lifetime Pro key."),
             ("Built-In SSH VPS Monitor", "Monitor remote Ubuntu, Debian, Hetzner, or AWS nodes from the same menu bar HUD in 15ms over native OpenSSH."),
         ],
         comparison_rows=[
@@ -378,7 +378,7 @@ def _render_page(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
           Download Free DMG (3.2 MB)
         </a>
         <a id="heroProBtn" href="{PROMO_STRIPE_URL}" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
-          Get Pro Lifetime ($9.99 Promo)
+          🎄 Christmas Sale ($7.99)
         </a>
       </div>
     </section>
