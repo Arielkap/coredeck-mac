@@ -406,7 +406,7 @@
         <p class="text-xs sm:text-sm text-slate-400 mt-2">Zero background battery drain. Zero web views. Pure macOS architecture.</p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
         <div id="vram" class="p-5 sm:p-6 rounded-2xl bg-slate-900/60 border border-slate-800/80 hover:border-cyan-500/40 transition-all">
           <div class="text-2xl mb-3">🔥</div>
           <h3 class="text-base font-bold text-white">Universal VRAM & Cache Purger</h3>
@@ -436,6 +436,14 @@
           <h3 class="text-base font-bold text-white">Instant Process Terminator</h3>
           <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
             Activity Monitor frozen during a beachball? CoreDeck shows your top memory consumers in real-time and terminates them with <code class="text-yellow-300 font-mono text-xs">TERM</code> or <code class="text-red-400 font-mono text-xs">KILL</code> in 5ms.
+          </p>
+        </div>
+
+        <div id="awdl" class="p-5 sm:p-6 rounded-2xl bg-slate-900/60 border border-slate-800/80 hover:border-cyan-500/40 transition-all">
+          <div class="text-2xl mb-3">📡</div>
+          <h3 class="text-base font-bold text-white">AWDL Guard (Gaming Wi-Fi)</h3>
+          <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
+            Playing GeForce NOW over Wi-Fi? CoreDeck detects <code class="text-cyan-300 font-mono text-xs">GeForceNOW</code> and lets you toggle macOS <code class="text-cyan-300 font-mono text-xs">awdl0</code> (AirDrop) in 1 click to eliminate Wi-Fi channel-hop ping spikes and packet loss.
           </p>
         </div>
       </div>
@@ -492,6 +500,7 @@
             <ul class="mt-6 space-y-3 text-xs text-slate-200 font-mono">
               <li class="flex items-center gap-2 text-yellow-300">✓ Everything in Free</li>
               <li class="flex items-center gap-2 text-yellow-300">✓ Native Coffee Mode (Anti-Sleep): Prevent display sleep (0% CPU)</li>
+              <li class="flex items-center gap-2 text-cyan-300">✓ AWDL Guard (Gaming Wi-Fi): 1-click awdl0 toggle for GeForce NOW</li>
               <li class="flex items-center gap-2 text-yellow-300">✓ Instant Process Killer: TERM & KILL buttons</li>
               <li class="flex items-center gap-2 text-yellow-300">✓ Universal VRAM & Cache Purger (1-Click)</li>
               <li class="flex items-center gap-2 text-yellow-300">✓ Multi-Server VPS Fleet: Unlimited nodes</li>
@@ -553,6 +562,10 @@
         <a href="amphetamine-alternative-battery-guard/" class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
           <div class="font-bold text-cyan-400">Coffee Mode + 30% Battery Guard →</div>
           <p class="text-slate-400 mt-1">Zero-CPU Darwin keep-awake utility that automatically lets your MacBook sleep at 30% battery.</p>
+        </a>
+        <a href="geforce-now-awdl-fix-mac/" class="p-4 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors sm:col-span-2">
+          <div class="font-bold text-cyan-400">Fix GeForce NOW Wi-Fi Lag on Mac (AWDL Guard) →</div>
+          <p class="text-slate-400 mt-1">Eliminate macOS awdl0 / AirDrop channel-hop packet loss in 1 click or via Homebrew launchd auto-service.</p>
         </a>
       </div>
     </section>

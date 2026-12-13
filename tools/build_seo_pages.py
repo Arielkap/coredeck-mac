@@ -188,6 +188,45 @@ PAGES: List[SeoPageSpec] = [
             ),
         ],
     ),
+    SeoPageSpec(
+        slug="geforce-now-awdl-fix-mac",
+        title="Fix GeForce NOW Wi-Fi Lag on Mac (Disable AWDL / awdl0 in 1 Click)",
+        description=(
+            "Eliminate macOS Wi-Fi stutters, ping spikes, and packet loss in GeForce NOW by disabling awdl0 (AirDrop) "
+            "with CoreDeck AWDL Guard or awdl-guard Homebrew launchd service."
+        ),
+        badge="📡 GeForce NOW & Cloud Gaming • macOS awdl0 Fix",
+        h1="Fix GeForce NOW Wi-Fi Stutters & Packet Loss on Mac (AWDL Guard).",
+        subtitle=(
+            "macOS Apple Wireless Direct Link (awdl0) periodically hops Wi-Fi channels for AirDrop and Handoff, "
+            "causing 50–150ms ping spikes in cloud gaming. CoreDeck toggles awdl0 in 1 click directly from the menu bar."
+        ),
+        key_points=[
+            ("Detects GeForceNOW Automatically", "CoreDeck monitors running apps and alerts you with a GFN badge whenever GeForceNOW is running while awdl0 is still active."),
+            ("1-Click awdl0 Down / Up", "Disable awdl0 for low-latency Wi-Fi gaming or restore AirDrop immediately from the menu bar without remembering terminal flags."),
+            ("Optional Zero-Touch CLI Daemon", "Pair with `awdl-guard` (`sudo brew services start arielkap/tap/awdl-guard`) to drop awdl0 automatically whenever GeForceNOW launches."),
+            ("Zero Background Overhead", "Pure SwiftUI + Darwin `ifconfig` check; no heavy network extensions or kernel kexts."),
+        ],
+        comparison_rows=[
+            ("Interface Control", "1-Click Menu Bar + `awdl-guard` CLI", "Manual `sudo ifconfig awdl0 down` loop"),
+            ("GeForceNOW Detection", "Automatic GFN badge & auto-daemon", "None"),
+            ("AirDrop Restoration", "1-Click restore or auto on game exit", "Manual `ifconfig awdl0 up`"),
+            ("RAM / Telemetry HUD", "Includes Unified Memory, SWAP, VPS SSH", "Single-purpose script"),
+        ],
+        code_title="Install CoreDeck + AWDL Guard",
+        code_snippet="brew install --cask Arielkap/tap/coredeck",
+        faqs=[
+            (
+                "Why does disabling AWDL fix GeForce NOW packet loss on Mac?",
+                "Apple Wireless Direct Link (awdl0) forces your Mac's Wi-Fi radio to switch off your router's 5 GHz / 6 GHz channel every few hundred milliseconds to scan for AirDrop and Continuity peers, causing micro-stutters and dropped frames.",
+            ),
+            (
+                "Does disabling awdl0 break normal Wi-Fi internet?",
+                "No. Your main Wi-Fi interface (en0) stays connected to your router normally; only peer-to-peer AirDrop/Handoff scanning on awdl0 is paused.",
+            ),
+        ],
+        published_date="2026-12-13",
+    ),
 ]
 
 

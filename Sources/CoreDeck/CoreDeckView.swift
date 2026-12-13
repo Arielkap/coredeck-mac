@@ -5,6 +5,7 @@ public struct CoreDeckView: View {
     @ObservedObject var state: AppState
     @ObservedObject var license = LicenseManager.shared
     @ObservedObject var coffee = CoffeeManager.shared
+    @ObservedObject var awdlGuard = AwdlGuardManager.shared
     @Environment(\.openWindow) private var openWindow
     
     public init(state: AppState) {
@@ -561,6 +562,99 @@ public struct CoreDeckView: View {
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(coffee.isActive ? Color.orange.opacity(0.4) : Color.secondary.opacity(0.12), lineWidth: 1)
+            )
+
+            // MARK: AWDL Guard (Gaming Wi-Fi)
+            HStack(spacing: 8) {
+                Button {
+                    awdlGuard.toggle()
+                } label: {
+                    HStack(spacing: 8) {
+                        ZStack {
+                            Circle()
+                                .fill(!awdlGuard.isAwdlUp ? Color.cyan.opacity(0.2) : (awdlGuard.isGeForceNowRunning ? Color.yellow.opacity(0.2) : Color.secondary.opacity(0.1)))
+                                .frame(width: 24, height: 24)
+                            Image(systemName: !awdlGuard.isAwdlUp ? "wifi.exclamationmark" : "wifi")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundColor(!awdlGuard.isAwdlUp ? .cyan : (awdlGuard.isGeForceNowRunning ? .yellow : .primary))
+                        }
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 5) {
+                                Text(state.t(.awdlGuardTitle))
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundColor(!awdlGuard.isAwdlUp ? .cyan : .primary)
+
+                                if !awdlGuard.isAwdlUp {
+                                    Text("LOW PING")
+                                        .font(.system(size: 8, weight: .heavy, design: .monospaced))
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background(Color.cyan.opacity(0.25))
+                                        .foregroundColor(.cyan)
+                                        .clipShape(Capsule())
+                                } else if awdlGuard.isGeForceNowRunning {
+                                    Text("GFN")
+                                        .font(.system(size: 8, weight: .heavy, design: .monospaced))
+                                        .padding(.horizontal, 4)
+                                        .padding(.vertical, 1)
+                                        .background(Color.yellow.opacity(0.25))
+                                        .foregroundColor(.yellow)
+                                        .clipShape(Capsule())
+                                }
+                            }
+
+                            Text(awdlGuard.statusSubtitle(lang: state.language))
+                                .font(.system(size: 9))
+                                .foregroundColor(.secondary)
+                                .lineLimit(1)
+                        }
+
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Menu {
+                    Button {
+                        awdlGuard.setAwdl(enabled: false)
+                    } label: {
+                        Label(state.language == .en ? "Disable AWDL (Gaming)" : "Wyłącz AWDL (Gaming)", systemImage: "bolt.shield.fill")
+                    }
+                    Button {
+                        awdlGuard.setAwdl(enabled: true)
+                    } label: {
+                        Label(state.language == .en ? "Restore AWDL / AirDrop" : "Przywróć AWDL / AirDrop", systemImage: "antenna.radiowaves.left.and.right")
+                    }
+                    Divider()
+                    Button {
+                        let pb = NSPasteboard.general
+                        pb.clearContents()
+                        pb.setString("sudo brew services start arielkap/tap/awdl-guard", forType: .string)
+                    } label: {
+                        Label(state.language == .en ? "Copy Auto-Service Command" : "Kopiuj komendę Auto-Serwisu", systemImage: "doc.on.doc")
+                    }
+                    Button {
+                        awdlGuard.refreshStatus()
+                    } label: {
+                        Label(state.language == .en ? "Refresh Status" : "Odśwież status", systemImage: "arrow.clockwise")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 14))
+                        .foregroundColor(!awdlGuard.isAwdlUp ? .cyan : .secondary)
+                        .padding(4)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            }
+            .padding(8)
+            .background(!awdlGuard.isAwdlUp ? Color.cyan.opacity(0.12) : (awdlGuard.isGeForceNowRunning ? Color.yellow.opacity(0.08) : Color.secondary.opacity(0.05)))
+            .cornerRadius(8)
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .stroke(!awdlGuard.isAwdlUp ? Color.cyan.opacity(0.4) : (awdlGuard.isGeForceNowRunning ? Color.yellow.opacity(0.35) : Color.secondary.opacity(0.12)), lineWidth: 1)
             )
             
             // MARK: Remote Server / VPS Telemetry Card & Configuration Table

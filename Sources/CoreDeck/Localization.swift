@@ -82,6 +82,7 @@ public enum L10nKey: Sendable {
     case coffeeActive
     case coffeeNormal
     case coffeeDurationPrompt
+    case awdlGuardTitle
     
     // VPS & Fleet
     case vpsTelemetryTitle
@@ -216,6 +217,7 @@ public struct L10n {
         case .coffeeActive: return "Active (Prevent Sleep)"
         case .coffeeNormal: return "Normal Display Sleep"
         case .coffeeDurationPrompt: return "Select Duration"
+        case .awdlGuardTitle: return "AWDL Guard (Gaming Wi-Fi)"
             
         case .vpsTelemetryTitle: return "REMOTE VPS TELEMETRY"
         case .closeBtn: return "Close"
@@ -338,6 +340,7 @@ public struct L10n {
         case .coffeeActive: return "Kawka Aktywna (Czuwanie)"
         case .coffeeNormal: return "Normalne Uśpienie Ekranu"
         case .coffeeDurationPrompt: return "Wybierz czas trwania"
+        case .awdlGuardTitle: return "AWDL Guard (Gaming Wi-Fi)"
             
         case .vpsTelemetryTitle: return "TELEMETRIA SERWERA VPS"
         case .closeBtn: return "Zamknij"

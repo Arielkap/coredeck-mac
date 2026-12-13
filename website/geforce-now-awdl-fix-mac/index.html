@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth overflow-x-hidden">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Fix GeForce NOW Wi-Fi Lag on Mac (Disable AWDL / awdl0 in 1 Click)</title>
+  <meta name="description" content="Eliminate macOS Wi-Fi stutters, ping spikes, and packet loss in GeForce NOW by disabling awdl0 (AirDrop) with CoreDeck AWDL Guard or awdl-guard Homebrew launchd service.">
+  <link rel="canonical" href="https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/">
+  <link rel="alternate" hreflang="en" href="https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/">
+  <link rel="alternate" hreflang="en-GB" href="https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/">
+  <link rel="alternate" hreflang="pl" href="https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/">
+  <link rel="alternate" hreflang="x-default" href="https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/">
+  <meta property="og:title" content="Fix GeForce NOW Wi-Fi Lag on Mac (Disable AWDL / awdl0 in 1 Click)">
+  <meta property="og:description" content="Eliminate macOS Wi-Fi stutters, ping spikes, and packet loss in GeForce NOW by disabling awdl0 (AirDrop) with CoreDeck AWDL Guard or awdl-guard Homebrew launchd service.">
+  <meta property="og:image" content="https://armako.co.uk/coredeck/vps-manager-v22.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Fix GeForce NOW Wi-Fi Lag on Mac (Disable AWDL / awdl0 in 1 Click)">
+  <meta name="twitter:description" content="Eliminate macOS Wi-Fi stutters, ping spikes, and packet loss in GeForce NOW by disabling awdl0 (AirDrop) with CoreDeck AWDL Guard or awdl-guard Homebrew launchd service.">
+  <meta name="twitter:image" content="https://armako.co.uk/coredeck/vps-manager-v22.jpg">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "CoreDeck",
+      "applicationCategory": "DeveloperApplication",
+      "operatingSystem": "macOS 13.0+ (Apple Silicon)",
+      "softwareVersion": "2.2.0",
+      "url": "https://armako.co.uk/coredeck/",
+      "downloadUrl": "https://armako.co.uk/coredeck/CoreDeck-Installer.dmg",
+      "offers": {
+        "@type": "Offer",
+        "price": "14.99",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock"
+      }
+    },
+    {
+      "@type": "TechArticle",
+      "headline": "Fix GeForce NOW Wi-Fi Stutters & Packet Loss on Mac (AWDL Guard).",
+      "description": "Eliminate macOS Wi-Fi stutters, ping spikes, and packet loss in GeForce NOW by disabling awdl0 (AirDrop) with CoreDeck AWDL Guard or awdl-guard Homebrew launchd service.",
+      "url": "https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/",
+      "datePublished": "2026-12-13",
+      "dateModified": "2026-12-13",
+      "author": {
+        "@type": "Organization",
+        "name": "ARMAKO Ltd",
+        "url": "https://armako.co.uk/"
+      },
+      "about": {
+        "@type": "SoftwareApplication",
+        "name": "CoreDeck"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "ARMAKO",
+          "item": "https://armako.co.uk/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "CoreDeck",
+          "item": "https://armako.co.uk/coredeck/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Fix GeForce NOW Wi-Fi Stutters & Packet Loss on Mac (AWDL Guard).",
+          "item": "https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Why does disabling AWDL fix GeForce NOW packet loss on Mac?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Apple Wireless Direct Link (awdl0) forces your Mac's Wi-Fi radio to switch off your router's 5 GHz / 6 GHz channel every few hundred milliseconds to scan for AirDrop and Continuity peers, causing micro-stutters and dropped frames."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does disabling awdl0 break normal Wi-Fi internet?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. Your main Wi-Fi interface (en0) stays connected to your router normally; only peer-to-peer AirDrop/Handoff scanning on awdl0 is paused."
+          }
+        }
+      ]
+    }
+  ]
+}
+  </script>
+  <link rel="icon" type="image/png" href="../app-icon.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            deckDark: '#07090e',
+            deckCard: '#0d111a',
+            deckBorder: '#1e2638',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-deckDark text-slate-100 font-sans selection:bg-cyan-500 selection:text-black min-h-screen overflow-x-hidden w-full relative">
+  <header class="relative z-20 border-b border-slate-800/80 backdrop-blur-md bg-deckDark/85 sticky top-0">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <a href="../" class="flex items-center gap-2.5 shrink-0">
+        <img src="../app-icon.png" alt="CoreDeck App Icon" class="w-8 h-8 rounded-xl object-contain">
+        <span class="font-mono font-black tracking-wider text-sm sm:text-base">COREDECK</span>
+        <span class="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-1.5 py-0.5 rounded-full">v2.2</span>
+      </a>
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <a href="../CoreDeck-Installer.dmg" download class="text-xs font-mono font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+          Download DMG
+        </a>
+        <a id="headerProBtn" href="https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03" class="text-xs font-mono font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-400 to-amber-500 text-black">
+          ★ Get Pro
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-12 space-y-12">
+    <nav class="text-xs font-mono text-slate-400 flex items-center gap-2">
+      <a href="https://armako.co.uk/" class="hover:text-cyan-400">ARMAKO</a>
+      <span>/</span>
+      <a href="../" class="hover:text-cyan-400">CoreDeck</a>
+      <span>/</span>
+      <span class="text-cyan-400">geforce-now-awdl-fix-mac</span>
+    </nav>
+
+    <section class="text-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-950/60 border border-cyan-500/30 text-cyan-300 text-xs font-mono mb-5">
+        <span>📡 GeForce NOW &amp; Cloud Gaming • macOS awdl0 Fix</span>
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-black tracking-tight text-white max-w-4xl mx-auto leading-tight">
+        Fix GeForce NOW Wi-Fi Stutters &amp; Packet Loss on Mac (AWDL Guard).
+      </h1>
+      <p class="mt-4 text-sm sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
+        macOS Apple Wireless Direct Link (awdl0) periodically hops Wi-Fi channels for AirDrop and Handoff, causing 50–150ms ping spikes in cloud gaming. CoreDeck toggles awdl0 in 1 click directly from the menu bar.
+      </p>
+      <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a href="../CoreDeck-Installer.dmg" download class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-sm">
+          Download Free DMG (3.2 MB)
+        </a>
+        <a id="heroProBtn" href="https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
+          🎄 Christmas Sale ($7.99)
+        </a>
+      </div>
+    </section>
+
+    <section class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Detects GeForceNOW Automatically</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">CoreDeck monitors running apps and alerts you with a GFN badge whenever GeForceNOW is running while awdl0 is still active.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">1-Click awdl0 Down / Up</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Disable awdl0 for low-latency Wi-Fi gaming or restore AirDrop immediately from the menu bar without remembering terminal flags.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Optional Zero-Touch CLI Daemon</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Pair with `awdl-guard` (`sudo brew services start arielkap/tap/awdl-guard`) to drop awdl0 automatically whenever GeForceNOW launches.</p>
+        </div>
+        <div class="p-5 rounded-2xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/40 transition-colors">
+          <h2 class="text-base font-bold text-white">Zero Background Overhead</h2>
+          <p class="mt-2 text-xs sm:text-sm text-slate-400 leading-relaxed">Pure SwiftUI + Darwin `ifconfig` check; no heavy network extensions or kernel kexts.</p>
+        </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-800 bg-deckCard/90 overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-800">
+        <h2 class="text-lg font-bold text-white">Side-by-Side Comparison</h2>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs sm:text-sm font-mono">
+          <thead class="bg-slate-900/90 text-slate-300">
+            <tr>
+              <th class="py-3 px-4">Capability</th>
+              <th class="py-3 px-4 text-cyan-400">CoreDeck v2.2</th>
+              <th class="py-3 px-4">Traditional Tools / Manual</th>
+            </tr>
+          </thead>
+          <tbody>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">Interface Control</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">1-Click Menu Bar + `awdl-guard` CLI</td>
+            <td class="py-3 px-4 text-slate-400">Manual `sudo ifconfig awdl0 down` loop</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">GeForceNOW Detection</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Automatic GFN badge &amp; auto-daemon</td>
+            <td class="py-3 px-4 text-slate-400">None</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">AirDrop Restoration</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">1-Click restore or auto on game exit</td>
+            <td class="py-3 px-4 text-slate-400">Manual `ifconfig awdl0 up`</td>
+          </tr>
+          <tr class="border-t border-slate-800/80">
+            <td class="py-3 px-4 font-semibold text-slate-200">RAM / Telemetry HUD</td>
+            <td class="py-3 px-4 text-cyan-300 font-semibold">Includes Unified Memory, SWAP, VPS SSH</td>
+            <td class="py-3 px-4 text-slate-400">Single-purpose script</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800">
+      <h2 class="text-sm font-mono font-bold text-cyan-400 mb-3">Install CoreDeck + AWDL Guard</h2>
+      <pre class="p-4 rounded-xl bg-black/60 border border-slate-800 text-xs font-mono text-slate-200 overflow-x-auto"><code>brew install --cask Arielkap/tap/coredeck</code></pre>
+    </section>
+
+    <section class="space-y-4">
+      <h2 class="text-2xl font-black text-white">Frequently Asked Questions</h2>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+          <h3 class="font-bold text-white text-sm">Why does disabling AWDL fix GeForce NOW packet loss on Mac?</h3>
+          <p class="text-slate-400 mt-2 leading-relaxed">Apple Wireless Direct Link (awdl0) forces your Mac&#x27;s Wi-Fi radio to switch off your router&#x27;s 5 GHz / 6 GHz channel every few hundred milliseconds to scan for AirDrop and Continuity peers, causing micro-stutters and dropped frames.</p>
+        </div>
+        <div class="p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+          <h3 class="font-bold text-white text-sm">Does disabling awdl0 break normal Wi-Fi internet?</h3>
+          <p class="text-slate-400 mt-2 leading-relaxed">No. Your main Wi-Fi interface (en0) stays connected to your router normally; only peer-to-peer AirDrop/Handoff scanning on awdl0 is paused.</p>
+        </div>
+    </section>
+
+    <section class="space-y-3 pt-4 border-t border-slate-800/80">
+      <h2 class="text-sm font-mono font-bold text-slate-300 uppercase tracking-wider">More CoreDeck Guides</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <a href="../istat-menus-alternative/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → CoreDeck vs iStat Menus
+          </a>
+          <a href="../unload-ollama-vram-mac/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Unload Ollama &amp; MLX VRAM on Apple Silicon Mac (1-Click)
+          </a>
+          <a href="../mac-vps-ssh-monitor/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Monitor Remote Linux VPS from macOS Menu Bar over SSH (Zero Agent)
+          </a>
+          <a href="../amphetamine-alternative-battery-guard/" class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 text-xs font-mono text-slate-300 hover:text-cyan-300 transition-colors">
+            → Amphetamine Alternative for MacBook with 30% Battery Sentinel Guard
+          </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="relative z-10 border-t border-slate-800/80 py-8 text-center text-xs font-mono text-slate-500">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="flex items-center gap-2">
+        <img src="../app-icon.png" class="w-5 h-5 rounded-md object-contain" alt="CoreDeck">
+        <span class="font-bold text-slate-400">CoreDeck</span>
+        <span>• Developed by Armako Limited</span>
+      </div>
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <a href="../" class="hover:text-cyan-400">CoreDeck Home</a>
+        <a href="../CoreDeck-Installer.dmg" download class="hover:text-cyan-400">Download DMG</a>
+        <a href="../privacy.html" class="hover:text-cyan-400">Privacy Policy</a>
+        <a href="../terms.html" class="hover:text-cyan-400">Terms of Service</a>
+        <a href="https://armako.co.uk" class="hover:text-cyan-400">Armako.co.uk</a>
+      </div>
+    </div>
+  </footer>
+  <script>
+    (function() {
+      const now = new Date();
+      const promoActive = now <= new Date('2026-12-31T23:59:59Z');
+      const url = promoActive ? 'https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03' : 'https://buy.stripe.com/bJecN68U58wc8IS1Wn3AY01';
+      const heroBtn = document.getElementById('heroProBtn');
+      const headerBtn = document.getElementById('headerProBtn');
+      if (!promoActive && heroBtn) heroBtn.textContent = 'Get Pro Lifetime ($14.99)';
+      [heroBtn, headerBtn].forEach(el => { if (el) el.href = url; });
+    })();
+  </script>
+</body>
+</html>
