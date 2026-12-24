@@ -3,6 +3,8 @@
 > **The Ultimate Power-User HUD for Apple Silicon & Cloud Fleet.**  
 > Built with pure native Swift 6 and SwiftUI. Zero external dependencies. 768 KB footprint.
 
+![CoreDeck Menu Bar HUD Showcase](website/coredeck-hud-showcase.jpg)
+
 ---
 
 ## ⚡ Features
@@ -37,6 +39,11 @@
 * **Dedicated VPS Manager Window:** Manage unlimited Linux VPS nodes with **Magic Paste**, macOS **Keychain** credential storage, live `stderr` diagnostics, and English/Polish (`EN`/`PL`) switching.
 * **Mode 1: Direct SSH Connection (Zero-Setup):** Connects over native OpenSSH (Hetzner / AWS / DigitalOcean / Ubuntu / Debian) and reads `/proc` in ~15ms with zero remote software required.
 * **Mode 2: HTTP Agent (1-Liner Script):** One-command installer (`tools/install_agent.sh`) deploying a lightweight systemd micro-daemon on port 9123 (`X-API-Key` / `Bearer`).
+
+![CoreDeck Dedicated VPS Manager Window](website/vps-manager-v22.jpg)
+
+### 7. AWDL Guard (Gaming Wi-Fi / GeForce NOW)
+* One-click toggle to disable macOS AirDrop/AWDL interface (`awdl0`) during cloud gaming (GeForce NOW, Moonlight, Parsec) to eliminate periodic Wi-Fi latency spikes and jitter.
 
 ---
 
@@ -76,6 +83,7 @@ Download from the official page: **[https://armako.co.uk/coredeck/](https://arma
 * [How to Unload Ollama & MLX VRAM on Apple Silicon Macs](https://armako.co.uk/coredeck/unload-ollama-vram-mac/)
 * [Monitor Remote Linux VPS from macOS Menu Bar over SSH](https://armako.co.uk/coredeck/mac-vps-ssh-monitor/)
 * [Amphetamine Alternative with 30% Battery Sentinel Guard](https://armako.co.uk/coredeck/amphetamine-alternative-battery-guard/)
+* [Fix GeForce NOW Wi-Fi Stutter on macOS (AWDL Guard)](https://armako.co.uk/coredeck/geforce-now-awdl-fix-mac/)
 
 ---
 
