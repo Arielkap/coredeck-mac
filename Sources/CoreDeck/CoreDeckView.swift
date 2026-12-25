@@ -997,7 +997,7 @@ public struct CoreDeckView: View {
                     }
                     .buttonStyle(.plain)
 
-                    Text("v2.2 Native Swift")
+                    Text("v2.3 Native Swift")
                         .font(.system(size: 9, design: .monospaced))
                         .foregroundColor(.secondary.opacity(0.5))
                 }

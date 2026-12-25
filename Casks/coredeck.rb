@@ -1,6 +1,6 @@
 cask "coredeck" do
-  version "2.2.0"
-  sha256 "ee7865eea8cb0629fdaad2632cc769dfef07fbdac741d25ec8849e09737fe28c"
+  version "2.3.0"
+  sha256 "b12ac59e916c76e27019bb6fd8d5d30ace8343206365bd806b88565fa0ca140d"
 
   url "https://armako.co.uk/coredeck/CoreDeck-Installer.dmg"
   name "CoreDeck"

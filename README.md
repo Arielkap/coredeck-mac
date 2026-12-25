@@ -35,7 +35,7 @@
 * Zero-CPU anti-sleep via native Darwin `IOPMAssertionCreateWithName` (`15m`, `30m`, `1h`, `2h`, `∞`).
 * **Battery Sentinel (`IOKit.ps`):** Automatically releases the sleep assertion and sends a macOS notification if battery drops to `<= 30%` on battery power.
 
-### 6. Fleet Telemetry & Multi-Server VPS Manager (v2.2, Dual Mode)
+### 6. Fleet Telemetry & Multi-Server VPS Manager (Dual Mode)
 * **Dedicated VPS Manager Window:** Manage unlimited Linux VPS nodes with **Magic Paste**, macOS **Keychain** credential storage, live `stderr` diagnostics, and English/Polish (`EN`/`PL`) switching.
 * **Mode 1: Direct SSH Connection (Zero-Setup):** Connects over native OpenSSH (Hetzner / AWS / DigitalOcean / Ubuntu / Debian) and reads `/proc` in ~15ms with zero remote software required.
 * **Mode 2: HTTP Agent (1-Liner Script):** One-command installer (`tools/install_agent.sh`) deploying a hardened, bounded-concurrency systemd micro-daemon bound to `127.0.0.1:9123` by default (header-only `X-API-Key` / `Bearer` auth; expose via HTTPS reverse proxy, Tailscale, SSH tunnel, or `COREDECK_AGENT_BIND`).
@@ -49,7 +49,7 @@
 
 ## 🆚 Why CoreDeck vs iStat Menus / Stats / Amphetamine?
 
-| Feature | CoreDeck (`v2.2`) | iStat Menus | Stats (OSS) | Amphetamine |
+| Feature | CoreDeck (`v2.3`) | iStat Menus | Stats (OSS) | Amphetamine |
 | :--- | :---: | :---: | :---: | :---: |
 | **Native Swift 6 / Apple Silicon Footprint** | **~840 KB** | ~120 MB+ | ~40 MB | ~25 MB |
 | **1-Click Ollama / MLX VRAM Eject** | **Yes** | No | No | No |
@@ -74,7 +74,7 @@ brew install --cask coredeck
 ### Option 2: Direct Signed DMG
 Download from the official page: **[https://armako.co.uk/coredeck/](https://armako.co.uk/coredeck/)**
 * **[CoreDeck-Installer.dmg](https://armako.co.uk/coredeck/CoreDeck-Installer.dmg)** (2.9 MB, Apple Silicon Native)
-* SHA256: `ee7865eea8cb0629fdaad2632cc769dfef07fbdac741d25ec8849e09737fe28c`
+* SHA256: `b12ac59e916c76e27019bb6fd8d5d30ace8343206365bd806b88565fa0ca140d`
 
 ---
 

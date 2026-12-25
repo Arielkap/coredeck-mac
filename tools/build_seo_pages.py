@@ -124,7 +124,7 @@ PAGES: List[SeoPageSpec] = [
         h1="Monitor Linux VPS Nodes from Your Mac Menu Bar over SSH.",
         subtitle=(
             "Skip bloated web dashboards and extra firewall ports. "
-            "CoreDeck v2.2 queries `/proc` over your Mac's native OpenSSH client in ~15ms, or connects via an optional 1-line systemd HTTP micro-agent."
+            "CoreDeck v2.3 queries `/proc` over your Mac's native OpenSSH client in ~15ms, or connects via an optional 1-line systemd HTTP micro-agent."
         ),
         key_points=[
             ("Mode 1: Zero-Setup Direct SSH", "Point CoreDeck at any Linux VPS using SSH keys or password — nothing needs to be installed on the remote server."),
@@ -147,7 +147,7 @@ PAGES: List[SeoPageSpec] = [
             ),
             (
                 "Where are my VPS SSH passwords or keys stored?",
-                "All credentials configured in CoreDeck VPS Manager v2.2 are saved in the native macOS Keychain rather than plaintext files.",
+                "All credentials configured in CoreDeck VPS Manager are saved in the native macOS Keychain rather than plaintext files.",
             ),
         ],
     ),
@@ -240,7 +240,7 @@ def _render_json_ld(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
                 "name": "CoreDeck",
                 "applicationCategory": "DeveloperApplication",
                 "operatingSystem": "macOS 13.0+ (Apple Silicon)",
-                "softwareVersion": "2.2.0",
+                "softwareVersion": "2.3.0",
                 "url": f"{BASE_URL}/",
                 "downloadUrl": f"{BASE_URL}/CoreDeck-Installer.dmg",
                 "offers": {
@@ -380,7 +380,7 @@ def _render_page(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
       <a href="../" class="flex items-center gap-2.5 shrink-0">
         <img src="../app-icon.png" alt="CoreDeck App Icon" class="w-8 h-8 rounded-xl object-contain">
         <span class="font-mono font-black tracking-wider text-sm sm:text-base">COREDECK</span>
-        <span class="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-1.5 py-0.5 rounded-full">v2.2</span>
+        <span class="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-1.5 py-0.5 rounded-full">v2.3</span>
       </a>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <a href="../CoreDeck-Installer.dmg" download class="text-xs font-mono font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
@@ -435,7 +435,7 @@ def _render_page(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
           <thead class="bg-slate-900/90 text-slate-300">
             <tr>
               <th class="py-3 px-4">Capability</th>
-              <th class="py-3 px-4 text-cyan-400">CoreDeck v2.2</th>
+              <th class="py-3 px-4 text-cyan-400">CoreDeck v2.3</th>
               <th class="py-3 px-4">Traditional Tools / Manual</th>
             </tr>
           </thead>

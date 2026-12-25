@@ -709,7 +709,7 @@ public final class SystemTelemetry: @unchecked Sendable {
         var req = URLRequest(url: url)
         req.timeoutInterval = 4.0
         req.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        req.setValue("CoreDeckNative/2.2", forHTTPHeaderField: "User-Agent")
+        req.setValue("CoreDeckNative/2.3", forHTTPHeaderField: "User-Agent")
         if !cleanKey.isEmpty {
             req.setValue(cleanKey, forHTTPHeaderField: "X-API-Key")
             req.setValue("Bearer \(cleanKey)", forHTTPHeaderField: "Authorization")
