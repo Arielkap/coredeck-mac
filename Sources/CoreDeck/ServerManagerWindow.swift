@@ -2,21 +2,21 @@ import SwiftUI
 import AppKit
 
 public struct ServerManagerWindow: View {
+    private static let agentInstallerCommand = "curl -fsSL https://raw.githubusercontent.com/Arielkap/coredeck-mac/main/tools/install_agent.sh | bash"
+
     @ObservedObject var state: AppState
+    @ObservedObject var form: ServerFormState
 
     public init(state: AppState) {
         self.state = state
-    }
-
-    private var parsedQuickInput: ParsedSshInput {
-        SshInputParser.parse(state.inputServerQuickConnect)
+        self.form = state.serverForm
     }
 
     private var canSubmit: Bool {
-        if state.inputServerConnectionType == .ssh {
-            return !state.inputServerHost.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if form.connectionType == .ssh {
+            return !form.host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         } else {
-            return !state.inputServerUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return !form.url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
 
@@ -56,11 +56,11 @@ public struct ServerManagerWindow: View {
                                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                                     .foregroundColor(.secondary)
                                 Spacer()
-                                if !state.isShowingAddServer {
+                                if !form.isShowingAddServer {
                                     Button {
                                         withAnimation(.easeInOut(duration: 0.15)) {
-                                            state.startAddServer()
-                                            state.showAdvancedServerOptions = false
+                                            state.startAddServerForm()
+                                            form.showAdvancedOptions = false
                                         }
                                     } label: {
                                         Label(state.t(.addServer), systemImage: "plus.circle.fill")
@@ -80,7 +80,7 @@ public struct ServerManagerWindow: View {
                     }
 
                     // MARK: Add / Edit Server Card
-                    if state.isShowingAddServer || state.servers.isEmpty {
+                    if form.isShowingAddServer || state.servers.isEmpty {
                         serverFormCard
                     }
                 }
@@ -102,9 +102,9 @@ public struct ServerManagerWindow: View {
         .padding(18)
         .frame(width: 470, height: 540)
         .onAppear {
-            state.discoveredSshKeys = SshInputParser.discoverLocalSshKeys()
-            if state.servers.isEmpty && !state.isShowingAddServer {
-                state.startAddServer()
+            form.refreshDiscoveredKeys()
+            if state.servers.isEmpty && !form.isShowingAddServer {
+                state.startAddServerForm()
             }
         }
     }
@@ -158,8 +158,7 @@ public struct ServerManagerWindow: View {
 
             Button {
                 withAnimation(.easeInOut(duration: 0.15)) {
-                    state.startEditServer(server: s)
-                    state.showAdvancedServerOptions = (s.connectionType == .http || s.port != 22 || s.authType == "key")
+                    state.startEditServerForm(s)
                 }
             } label: {
                 Image(systemName: "pencil")
@@ -173,8 +172,8 @@ public struct ServerManagerWindow: View {
 
             Button {
                 state.deleteServer(id: s.id)
-                if state.editingServerId == s.id {
-                    state.cancelServerEdit()
+                if form.editingServerId == s.id {
+                    state.cancelServerForm()
                 }
             } label: {
                 Image(systemName: "trash")
@@ -199,36 +198,37 @@ public struct ServerManagerWindow: View {
     private var serverFormCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text(state.editingServerId != nil ? state.t(.editServerTitle) : state.t(.addServerTitle))
+                Text(form.editingServerId != nil ? state.t(.editServerTitle) : state.t(.addServerTitle))
                     .font(.system(size: 10, weight: .heavy, design: .monospaced))
                     .foregroundColor(.cyan)
                 Spacer()
-                if state.inputServerConnectionType == .http {
+                if form.connectionType == .http {
                     Text("HTTP AGENT")
                         .font(.system(size: 9, weight: .bold, design: .monospaced))
                         .foregroundColor(.cyan)
                 }
             }
 
-            if state.inputServerConnectionType == .ssh {
+            if form.connectionType == .ssh {
                 // 1. Magic Paste Input
                 VStack(alignment: .leading, spacing: 5) {
                     Text(state.t(.magicPasteLabel))
                         .font(.system(size: 11, weight: .semibold))
 
-                    TextField(state.t(.magicPastePlaceholder), text: $state.inputServerQuickConnect)
+                    TextField(state.t(.magicPastePlaceholder), text: $form.quickConnect)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12, design: .monospaced))
-                        .onChange(of: state.inputServerQuickConnect) { newVal in
-                            state.applyMagicPaste(newVal)
+                        .disabled(form.isTesting)
+                        .onChange(of: form.quickConnect) { newVal in
+                            form.applyMagicPaste(newVal)
                         }
 
-                    if parsedQuickInput.isValid {
+                    if form.parsedQuickConnect.isValid {
                         HStack(spacing: 6) {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.system(size: 10))
                                 .foregroundColor(.green)
-                            Text("\(state.t(.parsedPreviewPrefix)) \(state.inputServerUser)@\(state.inputServerHost)  •  port \(state.inputServerPort)")
+                            Text("\(state.t(.parsedPreviewPrefix)) \(form.user)@\(form.host)  •  port \(form.port)")
                                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                                 .foregroundColor(.secondary)
                         }
@@ -248,18 +248,19 @@ public struct ServerManagerWindow: View {
                         Spacer()
                     }
 
-                    if state.inputServerAuthType == "password" {
-                        SecureField(state.t(.sshPasswordPlaceholder), text: $state.inputServerPassword)
+                    if form.authType == "password" {
+                        SecureField(state.t(.sshPasswordPlaceholder), text: $form.password)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 12, design: .monospaced))
+                            .disabled(form.isTesting)
                     } else {
                         HStack(spacing: 6) {
-                            Picker("", selection: $state.inputServerKeyPath) {
-                                ForEach(state.discoveredSshKeys, id: \.self) { path in
+                            Picker("", selection: $form.keyPath) {
+                                ForEach(form.discoveredSshKeys, id: \.self) { path in
                                     Text(path).tag(path)
                                 }
-                                if !state.discoveredSshKeys.contains(state.inputServerKeyPath) && !state.inputServerKeyPath.isEmpty {
-                                    Text(state.inputServerKeyPath).tag(state.inputServerKeyPath)
+                                if !form.discoveredSshKeys.contains(form.keyPath) && !form.keyPath.isEmpty {
+                                    Text(form.keyPath).tag(form.keyPath)
                                 }
                             }
                             .labelsHidden()
@@ -281,7 +282,7 @@ public struct ServerManagerWindow: View {
                         .foregroundColor(.secondary)
 
                     HStack(spacing: 6) {
-                        Text("curl -fsSL https://raw.githubusercontent.com/Arielkap/coredeck-mac/main/tools/install_agent.sh | bash")
+                        Text(Self.agentInstallerCommand)
                             .font(.system(size: 9.5, design: .monospaced))
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -291,8 +292,8 @@ public struct ServerManagerWindow: View {
 
                         Button {
                             NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString("curl -fsSL https://raw.githubusercontent.com/Arielkap/coredeck-mac/main/tools/install_agent.sh | bash", forType: .string)
-                            state.serverTestMessage = state.t(.commandCopied)
+                            NSPasteboard.general.setString(Self.agentInstallerCommand, forType: .string)
+                            form.testMessage = state.t(.commandCopied)
                         } label: {
                             Image(systemName: "doc.on.doc")
                                 .font(.system(size: 11))
@@ -303,36 +304,37 @@ public struct ServerManagerWindow: View {
                     .background(Color.black.opacity(0.25))
                     .cornerRadius(6)
 
-                    TextField(state.t(.httpUrlPlaceholder), text: $state.inputServerUrl)
+                    TextField(state.t(.httpUrlPlaceholder), text: $form.url)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11, design: .monospaced))
+                        .disabled(form.isTesting)
 
-                    SecureField(state.t(.httpKeyPlaceholder), text: $state.inputServerKey)
+                    SecureField(state.t(.httpKeyPlaceholder), text: $form.apiKey)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 11, design: .monospaced))
+                        .disabled(form.isTesting)
                 }
             }
 
             // 3. Collapsible Advanced Options
-            DisclosureGroup(isExpanded: $state.showAdvancedServerOptions) {
+            DisclosureGroup(isExpanded: $form.showAdvancedOptions) {
                 VStack(alignment: .leading, spacing: 10) {
-                    // Display Name (Optional)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(state.t(.serverNameOptionalLabel))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundColor(.secondary)
-                        TextField(state.t(.serverNameAutoHint), text: $state.inputServerName)
+                        TextField(state.t(.serverNameAutoHint), text: $form.name)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 11))
                     }
 
-                    if state.inputServerConnectionType == .ssh {
+                    if form.connectionType == .ssh {
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(state.t(.userPlaceholder))
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundColor(.secondary)
-                                TextField("root", text: $state.inputServerUser)
+                                TextField("root", text: $form.user)
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(size: 11, design: .monospaced))
                             }
@@ -341,7 +343,7 @@ public struct ServerManagerWindow: View {
                                 Text(state.t(.portPlaceholder))
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundColor(.secondary)
-                                TextField("22", text: $state.inputServerPort)
+                                TextField("22", text: $form.port)
                                     .textFieldStyle(.roundedBorder)
                                     .font(.system(size: 11, design: .monospaced))
                                     .frame(width: 75)
@@ -349,12 +351,11 @@ public struct ServerManagerWindow: View {
                         }
                     }
 
-                    // Connection Mode Switcher
                     VStack(alignment: .leading, spacing: 4) {
                         Text(state.t(.connectionModeLabel))
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundColor(.secondary)
-                        Picker("", selection: $state.inputServerConnectionType) {
+                        Picker("", selection: $form.connectionType) {
                             Text(state.t(.quickSshMode)).tag(ServerConnectionType.ssh)
                             Text(state.t(.httpAgentMode)).tag(ServerConnectionType.http)
                         }
@@ -370,7 +371,7 @@ public struct ServerManagerWindow: View {
             }
 
             // 4. Diagnostic Feedback Banner
-            if let testMsg = state.serverTestMessage {
+            if let testMsg = form.testMessage {
                 let isSuccess = testMsg.hasPrefix("🟢")
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: isSuccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
@@ -397,7 +398,7 @@ public struct ServerManagerWindow: View {
                 if !state.servers.isEmpty {
                     Button(state.t(.cancelBtn)) {
                         withAnimation {
-                            state.cancelServerEdit()
+                            state.cancelServerForm()
                         }
                     }
                     .buttonStyle(.bordered)
@@ -406,7 +407,7 @@ public struct ServerManagerWindow: View {
 
                 Spacer()
 
-                if state.lastTestFailed && !state.isTestingServer {
+                if form.lastTestFailed && !form.isTesting {
                     Button(state.t(.saveAnywayBtn)) {
                         state.saveCurrentServerIgnoringTest()
                     }
@@ -415,19 +416,17 @@ public struct ServerManagerWindow: View {
                 }
 
                 Button {
-                    Task {
-                        _ = await state.connectAndSaveServer()
-                    }
+                    state.connectAndSaveServer()
                 } label: {
                     HStack(spacing: 6) {
-                        if state.isTestingServer {
+                        if form.isTesting {
                             ProgressView()
                                 .scaleEffect(0.6)
                                 .frame(width: 14, height: 14)
                         } else {
                             Image(systemName: "bolt.horizontal.circle.fill")
                         }
-                        Text(state.isTestingServer ? state.t(.testingConnection) : state.t(.connectAndSaveBtn))
+                        Text(form.isTesting ? state.t(.testingConnection) : state.t(.connectAndSaveBtn))
                             .font(.system(size: 12, weight: .semibold))
                     }
                     .padding(.horizontal, 12)
@@ -437,7 +436,7 @@ public struct ServerManagerWindow: View {
                     .cornerRadius(7)
                 }
                 .buttonStyle(.plain)
-                .disabled(!canSubmit || state.isTestingServer)
+                .disabled(!canSubmit || form.isTesting)
             }
             .padding(.top, 4)
         }
@@ -452,11 +451,11 @@ public struct ServerManagerWindow: View {
 
     @ViewBuilder
     private func authPill(title: String, icon: String, value: String) -> some View {
-        let active = (state.inputServerAuthType == value)
+        let active = (form.authType == value)
         Button {
-            state.inputServerAuthType = value
+            form.authType = value
             if value == "key" {
-                state.discoveredSshKeys = SshInputParser.discoverLocalSshKeys()
+                form.refreshDiscoveredKeys()
             }
         } label: {
             HStack(spacing: 5) {
@@ -485,9 +484,9 @@ public struct ServerManagerWindow: View {
             let path = url.path
             let home = NSHomeDirectory()
             let displayPath = path.hasPrefix(home) ? "~" + path.dropFirst(home.count) : path
-            state.inputServerKeyPath = displayPath
-            if !state.discoveredSshKeys.contains(displayPath) {
-                state.discoveredSshKeys.append(displayPath)
+            form.keyPath = displayPath
+            if !form.discoveredSshKeys.contains(displayPath) {
+                form.discoveredSshKeys.append(displayPath)
             }
         }
     }

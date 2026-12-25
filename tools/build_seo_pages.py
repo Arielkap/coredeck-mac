@@ -39,7 +39,7 @@ PAGES: List[SeoPageSpec] = [
         title="CoreDeck vs iStat Menus — Native Swift 6 Apple Silicon HUD",
         description=(
             "Fast iStat Menus alternative for Apple Silicon Macs. "
-            "CoreDeck is a 768 KB Swift 6 menu bar HUD with 1-click Ollama VRAM purge and SSH VPS monitor."
+            "CoreDeck is an ~840 KB Swift 6 menu bar HUD with 1-click Ollama VRAM purge and SSH VPS monitor."
         ),
         badge="⚡ iStat Menus & Stats Alternative • Native Swift 6",
         h1="The Lightweight Apple Silicon Alternative to iStat Menus.",
@@ -48,13 +48,13 @@ PAGES: List[SeoPageSpec] = [
             "Zero Electron, zero background bloat, plus native AI VRAM ejection and SSH VPS monitoring that traditional system monitors lack."
         ),
         key_points=[
-            ("768 KB Binary Footprint", "Reads Darwin Mach kernel counters (`host_statistics64`, `sysctl vm.swapusage`) directly without heavy helper daemons."),
+            ("~840 KB Binary Footprint", "Reads Darwin Mach kernel counters (`host_statistics64`, `sysctl vm.swapusage`) directly without heavy helper daemons."),
             ("AI & LLM Native Controls", "Includes 1-click Ollama/MLX VRAM unload (`keep_alive: 0`) and runner killer for `llama-server`, `mlx_lm`, and `comfyui`."),
             ("One-Time Lifetime License", "No recurring upgrade subscriptions — free evaluation tier forever or $7.99 Christmas Sale / $14.99 lifetime Pro key."),
             ("Built-In SSH VPS Monitor", "Monitor remote Ubuntu, Debian, Hetzner, or AWS nodes from the same menu bar HUD in 15ms over native OpenSSH."),
         ],
         comparison_rows=[
-            ("Apple Silicon Native Binary Size", "768 KB (Swift 6 + SwiftUI)", "~120 MB+ (Multi-daemon suite)"),
+            ("Apple Silicon Native Binary Size", "~840 KB (Swift 6 + SwiftUI)", "~120 MB+ (Multi-daemon suite)"),
             ("1-Click Ollama / MLX VRAM Purge", "Included (API + Runner Killer)", "Not supported"),
             ("Remote Linux VPS Monitor via SSH", "Included (Zero remote agent)", "Not supported"),
             ("Coffee Mode + 30% Battery Guard", "Included (IOKit.ps Sentinel)", "Not supported"),
@@ -65,7 +65,7 @@ PAGES: List[SeoPageSpec] = [
         faqs=[
             (
                 "Why switch from iStat Menus or Stats to CoreDeck on Apple Silicon?",
-                "CoreDeck focuses on modern Apple Silicon workflows: Unified Memory pressure, SSD swap thrashing, instant Ollama/MLX VRAM recovery, Coffee Mode with a 30% battery guard, and remote Linux VPS SSH telemetry inside a 768 KB native SwiftUI menu bar app.",
+                "CoreDeck focuses on modern Apple Silicon workflows: Unified Memory pressure, SSD swap thrashing, instant Ollama/MLX VRAM recovery, Coffee Mode with a 30% battery guard, and remote Linux VPS SSH telemetry inside an ~840 KB native SwiftUI menu bar app.",
             ),
             (
                 "Does CoreDeck work without paying upfront?",
@@ -166,7 +166,7 @@ PAGES: List[SeoPageSpec] = [
         key_points=[
             ("0.0% CPU Kernel Power Assertions", "Built directly on Darwin IOKit (`IOPMAssertionCreateWithName`) with presets for 15m, 30m, 1h, 2h, or ∞."),
             ("30% Battery Sentinel Guard", "Monitors `IOKit.ps` battery state continuously; on battery <= 30%, it drops the assertion, sends a macOS alert, and prevents dead-battery shutoffs."),
-            ("All-in-One Utility Bar", "Combines keep-awake control, Unified Memory & Swap telemetry, AI VRAM purge, and VPS status in one 768 KB menu bar app."),
+            ("All-in-One Utility Bar", "Combines keep-awake control, Unified Memory & Swap telemetry, AI VRAM purge, and VPS status in one ~840 KB menu bar app."),
             ("Zero Background Pollers", "No heavy runtime or Electron wrapper draining the exact battery you are trying to protect."),
         ],
         comparison_rows=[
@@ -414,7 +414,7 @@ def _render_page(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
       </p>
       <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
         <a href="../CoreDeck-Installer.dmg" download class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-sm">
-          Download Free DMG (3.2 MB)
+          Download Free DMG (2.9 MB)
         </a>
         <a id="heroProBtn" href="{PROMO_STRIPE_URL}" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
           🎄 Christmas Sale ($7.99)

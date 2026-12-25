@@ -8,21 +8,27 @@ public struct ParsedSshInput: Sendable, Equatable {
     public let wasSmartParsed: Bool
 
     public var isValid: Bool {
-        !host.isEmpty
+        !host.isEmpty && !host.hasPrefix("-")
     }
 }
 
 public enum SshInputParser {
+    private static let flagsTakingArg: Set<String> = [
+        "-b", "-B", "-c", "-D", "-E", "-e", "-F", "-I", "-J", "-L", "-m", "-O", "-o", "-Q", "-R", "-S", "-W", "-w"
+    ]
+
     /// Parses flexible user inputs such as:
     /// - "<ip>" or "<ip>:<port>"
     /// - "<user>@<host>" or "<user>@<host>:<port>"
     /// - "ssh <user>@<host>"
     /// - "ssh -p 2222 -i ~/.ssh/id_ed25519 <user>@<host>"
+    /// Strictly rejects out-of-range ports, control characters, credential-leaking user:pass@, and option injections.
     public static func parse(_ raw: String) -> ParsedSshInput {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            return ParsedSshInput(host: "", user: nil, port: nil, keyPath: nil, wasSmartParsed: false)
-        }
+        let empty = ParsedSshInput(host: "", user: nil, port: nil, keyPath: nil, wasSmartParsed: false)
+
+        let firstLine = raw.components(separatedBy: .newlines).first ?? raw
+        let trimmed = firstLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return empty }
 
         var working = trimmed
         var smart = false
@@ -30,6 +36,10 @@ public enum SshInputParser {
         // Strip leading ssh:// scheme if pasted from a browser/tool
         if working.lowercased().hasPrefix("ssh://") {
             working = String(working.dropFirst(6))
+            // Drop any trailing URI path component (e.g. ssh://user@host/path)
+            if let slashIdx = working.firstIndex(of: "/") {
+                working = String(working[..<slashIdx])
+            }
             smart = true
         }
 
@@ -47,31 +57,49 @@ public enum SshInputParser {
 
         while idx < tokens.count {
             let tok = tokens[idx]
-            if tok == "-p", idx + 1 < tokens.count {
-                if let p = Int(tokens[idx + 1]), (1...65535).contains(p) {
-                    port = p
-                    smart = true
+            if tok == "--" {
+                smart = true
+                idx += 1
+                if idx < tokens.count && targetToken == nil {
+                    targetToken = tokens[idx]
                 }
+                break
+            } else if tok == "-p", idx + 1 < tokens.count {
+                guard let p = Int(tokens[idx + 1]), (1...65535).contains(p) else {
+                    return empty
+                }
+                port = p
+                smart = true
                 idx += 2
                 continue
-            } else if tok.hasPrefix("-p"), tok.count > 2, let p = Int(tok.dropFirst(2)), (1...65535).contains(p) {
+            } else if tok.hasPrefix("-p"), tok.count > 2 {
+                guard let p = Int(tok.dropFirst(2)), (1...65535).contains(p) else {
+                    return empty
+                }
                 port = p
                 smart = true
                 idx += 1
                 continue
             } else if tok == "-i", idx + 1 < tokens.count {
-                keyPath = tokens[idx + 1]
-                smart = true
+                let candidateKey = tokens[idx + 1]
+                if !candidateKey.hasPrefix("-") {
+                    keyPath = candidateKey
+                    smart = true
+                }
                 idx += 2
                 continue
             } else if tok == "-l", idx + 1 < tokens.count {
-                user = tokens[idx + 1]
-                smart = true
+                let candidateUser = tokens[idx + 1]
+                if SystemTelemetry.validateSshUser(candidateUser) {
+                    user = candidateUser
+                    smart = true
+                } else {
+                    return empty
+                }
                 idx += 2
                 continue
             } else if tok.hasPrefix("-") {
-                // Skip unknown flags (e.g. -o, -v, -A); if -o take next arg too
-                if tok == "-o" || tok == "-F" || tok == "-J" || tok == "-L" || tok == "-R" {
+                if flagsTakingArg.contains(tok) {
                     idx += 2
                 } else {
                     idx += 1
@@ -88,39 +116,48 @@ public enum SshInputParser {
 
         var host = targetToken ?? ""
 
-        // Handle user@host(:port)
+        // Handle user@host(:port) — explicitly reject user:pass@ credentials
         if let atIdx = host.lastIndex(of: "@") {
             let u = String(host[..<atIdx]).trimmingCharacters(in: .whitespaces)
             let h = String(host[host.index(after: atIdx)...]).trimmingCharacters(in: .whitespaces)
-            if !u.isEmpty {
-                user = u
-                smart = true
+            guard !u.isEmpty, SystemTelemetry.validateSshUser(u) else {
+                return empty
             }
+            user = u
+            smart = true
             host = h
         }
 
-        // Handle host:port (avoid breaking IPv6 unless bracketed)
+        // Handle bracketed IPv6 [addr]:port or host:port
         if host.hasPrefix("["), let closeBracket = host.firstIndex(of: "]") {
             let afterBracket = host.index(after: closeBracket)
-            if afterBracket < host.endIndex, host[afterBracket] == ":" {
+            if afterBracket < host.endIndex {
+                guard host[afterBracket] == ":" else { return empty }
                 let portStr = String(host[host.index(after: afterBracket)...])
-                if let p = Int(portStr), (1...65535).contains(p) {
-                    port = p
-                    smart = true
+                guard let p = Int(portStr), (1...65535).contains(p) else {
+                    return empty
                 }
+                port = p
+                smart = true
             }
             host = String(host[host.index(after: host.startIndex)..<closeBracket])
         } else if host.filter({ $0 == ":" }).count == 1, let colonIdx = host.lastIndex(of: ":") {
             let portStr = String(host[host.index(after: colonIdx)...])
-            if let p = Int(portStr), (1...65535).contains(p) {
-                port = p
-                host = String(host[..<colonIdx])
-                smart = true
+            guard let p = Int(portStr), (1...65535).contains(p) else {
+                return empty
             }
+            port = p
+            host = String(host[..<colonIdx])
+            smart = true
         }
 
         // Clean accidental trailing slashes or quotes
         host = host.trimmingCharacters(in: CharacterSet(charactersIn: "/\"'"))
+
+        // Final strict validation: clear entire parsed output on failure so invalid state never leaks into forms
+        guard SystemTelemetry.validateSshTarget(host: host, user: user ?? "root", port: port ?? 22) else {
+            return empty
+        }
 
         return ParsedSshInput(
             host: host,

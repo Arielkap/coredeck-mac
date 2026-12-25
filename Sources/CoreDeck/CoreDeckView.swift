@@ -1,28 +1,101 @@
 import SwiftUI
 import AppKit
 
+/// Reliably tracks MenuBarExtra popover window visibility via AppKit window occlusion/close notifications
+/// so background process & AWDL scanning pauses completely whenever the HUD popover is closed.
+private struct PopoverVisibilityObserver: NSViewRepresentable {
+    let onVisibilityChange: (Bool) -> Void
+
+    func makeNSView(context: Context) -> ObserverNSView {
+        let view = ObserverNSView()
+        view.onVisibilityChange = onVisibilityChange
+        return view
+    }
+
+    func updateNSView(_ nsView: ObserverNSView, context: Context) {
+        nsView.onVisibilityChange = onVisibilityChange
+    }
+
+    final class ObserverNSView: NSView {
+        var onVisibilityChange: ((Bool) -> Void)?
+        nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+        private var lastReported: Bool?
+
+        private func report(_ visible: Bool) {
+            guard lastReported != visible else { return }
+            lastReported = visible
+            onVisibilityChange?(visible)
+        }
+
+        private func clearObservers() {
+            let nc = NotificationCenter.default
+            for obs in observers {
+                nc.removeObserver(obs)
+            }
+            observers.removeAll()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            clearObservers()
+
+            guard let win = window else {
+                report(false)
+                return
+            }
+
+            let nc = NotificationCenter.default
+            observers.append(nc.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: win, queue: .main) { [weak self, weak win] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let win else { return }
+                    self.report(win.isVisible && win.occlusionState.contains(.visible))
+                }
+            })
+            observers.append(nc.addObserver(forName: NSWindow.willCloseNotification, object: win, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    self?.report(false)
+                }
+            })
+            observers.append(nc.addObserver(forName: NSWindow.didBecomeKeyNotification, object: win, queue: .main) { [weak self, weak win] _ in
+                MainActor.assumeIsolated {
+                    guard let self, let win else { return }
+                    self.report(win.isVisible)
+                }
+            })
+
+            report(win.isVisible && win.occlusionState.contains(.visible))
+        }
+
+        deinit {
+            let nc = NotificationCenter.default
+            for obs in observers {
+                nc.removeObserver(obs)
+            }
+        }
+    }
+}
+
 public struct CoreDeckView: View {
     @ObservedObject var state: AppState
     @ObservedObject var license = LicenseManager.shared
     @ObservedObject var coffee = CoffeeManager.shared
     @ObservedObject var awdlGuard = AwdlGuardManager.shared
     @Environment(\.openWindow) private var openWindow
-    
+
     public init(state: AppState) {
         self.state = state
     }
-    
+
     private func openServerManager(startAdding: Bool = false) {
         if startAdding || state.servers.isEmpty {
-            state.startAddServer()
+            state.startAddServerForm()
         } else {
-            state.isShowingAddServer = false
-            state.serverTestMessage = nil
+            state.cancelServerForm()
         }
         openWindow(id: "vps-manager")
         NSApp.activate(ignoringOtherApps: true)
     }
-    
+
     public var body: some View {
         VStack(spacing: 12) {
             // MARK: Header
@@ -33,7 +106,7 @@ public struct CoreDeckView: View {
                             .foregroundColor(.cyan)
                         Text("COREDECK")
                             .font(.system(size: 13, weight: .heavy, design: .monospaced))
-                        
+
                         if license.isPro {
                             Text("PRO")
                                 .font(.system(size: 8, weight: .heavy, design: .monospaced))
@@ -48,9 +121,9 @@ public struct CoreDeckView: View {
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundColor(.secondary)
                 }
-                
+
                 Spacer()
-                
+
                 // Pro Upgrade Button or Status
                 if !license.isPro {
                     Button {
@@ -74,7 +147,7 @@ public struct CoreDeckView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                
+
                 // Status Pill with Hover/Click Advice Popover
                 let (icon, color, label) = state.reactorStatus
                 let advice = state.reactorAdvice
@@ -104,11 +177,11 @@ public struct CoreDeckView: View {
                             Text(advice.title)
                                 .font(.system(size: 11, weight: .bold))
                         }
-                        
+
                         Text("RAM: \(Int(state.stats.ramPercent))%  •  Swap: \(String(format: "%.2f GB", state.stats.usedSwapGB))")
                             .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
                             .foregroundColor(color)
-                        
+
                         Text(advice.body)
                             .font(.system(size: 10.5))
                             .foregroundColor(.secondary)
@@ -117,18 +190,19 @@ public struct CoreDeckView: View {
                     .padding(12)
                     .frame(width: 250, alignment: .leading)
                 }
-                
+
                 // Refresh Button
                 Button {
-                    state.refreshLocal()
+                    state.refreshLocal(forceDisk: true, includeProcesses: true)
                     state.refreshVps()
+                    awdlGuard.refreshStatus(includeServiceCheck: true)
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 11, weight: .bold))
                 }
                 .buttonStyle(.plain)
                 .foregroundColor(.secondary)
-                
+
                 // Quit Button
                 Button {
                     state.quitApp()
@@ -140,7 +214,7 @@ public struct CoreDeckView: View {
                 .buttonStyle(.plain)
             }
             .padding(.bottom, 2)
-            
+
             // MARK: License Activation Drawer
             if license.showActivationSheet {
                 VStack(alignment: .leading, spacing: 8) {
@@ -160,21 +234,21 @@ public struct CoreDeckView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    
+
                     Text(state.t(.activateProDesc))
                         .font(.system(size: 10))
                         .foregroundColor(.secondary)
-                    
+
                     HStack(spacing: 6) {
                         TextField(state.t(.licenseKeyPlaceholder), text: $license.inputKey)
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 11, design: .monospaced))
-                        
+
                         Button {
                             Task {
-                                _ = await license.activate(key: license.inputKey)
+                                _ = await license.activate(key: license.inputKey, lang: state.language)
                                 if license.isPro {
-                                    state.refreshLocal()
+                                    state.refreshLocal(forceDisk: false, includeProcesses: true)
                                     state.refreshVps()
                                 }
                             }
@@ -195,13 +269,13 @@ public struct CoreDeckView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    
+
                     if let err = license.activationError {
                         Text(err)
                             .font(.system(size: 9, weight: .semibold))
                             .foregroundColor(.red)
                     }
-                    
+
                     HStack {
                         Spacer()
                         Button {
@@ -224,7 +298,7 @@ public struct CoreDeckView: View {
                         .stroke(Color.yellow.opacity(0.3), lineWidth: 1)
                 )
             }
-            
+
             // MARK: Toast Message if any
             if let msg = state.statusMessage {
                 HStack(spacing: 6) {
@@ -238,7 +312,7 @@ public struct CoreDeckView: View {
                 .background(Color.cyan.opacity(0.12))
                 .cornerRadius(6)
             }
-            
+
             // MARK: Mac Core Stats Card
             VStack(alignment: .leading, spacing: 8) {
                 // RAM Gauge
@@ -253,7 +327,7 @@ public struct CoreDeckView: View {
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundColor(.secondary)
                     }
-                    
+
                     // Progress Bar
                     GeometryReader { geo in
                         ZStack(alignment: .leading) {
@@ -273,7 +347,7 @@ public struct CoreDeckView: View {
                     }
                     .frame(height: 6)
                 }
-                
+
                 // Swap & Disk Split
                 HStack(spacing: 8) {
                     // Swap Box
@@ -294,7 +368,7 @@ public struct CoreDeckView: View {
                     .padding(6)
                     .background(Color.secondary.opacity(0.08))
                     .cornerRadius(6)
-                    
+
                     // Disk Box
                     HStack {
                         Image(systemName: "internaldrive")
@@ -321,7 +395,7 @@ public struct CoreDeckView: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
             )
-            
+
             // MARK: Top Memory Consumers
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
@@ -333,7 +407,7 @@ public struct CoreDeckView: View {
                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                         .foregroundColor(license.isPro ? .secondary : .yellow)
                 }
-                
+
                 if state.hogs.isEmpty {
                     Text(state.t(.noHogsFound))
                         .font(.system(size: 11))
@@ -364,14 +438,14 @@ public struct CoreDeckView: View {
                                     : "Normalne zużycie RAM (\(hog.formattedMem))"
                             }
                         }()
-                        
+
                         HStack(spacing: 8) {
                             Image(systemName: hog.statusIcon)
                                 .font(.system(size: 12, weight: hog.severity == .critical ? .bold : .regular))
                                 .foregroundColor(sevColor)
                                 .frame(width: 16)
                                 .help(sevHelp)
-                            
+
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(hog.displayName)
                                     .font(.system(size: 11, weight: .semibold))
@@ -380,13 +454,13 @@ public struct CoreDeckView: View {
                                     .font(.system(size: 9, design: .monospaced))
                                     .foregroundColor(.secondary)
                             }
-                            
+
                             Spacer()
-                            
+
                             Text(hog.formattedMem)
                                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                                 .foregroundColor(hog.severity == .normal ? .secondary : sevColor)
-                            
+
                             if license.isPro {
                                 Button {
                                     state.killHog(pid: hog.id, name: hog.name, force: false)
@@ -399,7 +473,7 @@ public struct CoreDeckView: View {
                                         .cornerRadius(4)
                                 }
                                 .buttonStyle(.plain)
-                                
+
                                 Button {
                                     state.killHog(pid: hog.id, name: hog.name, force: true)
                                 } label: {
@@ -444,14 +518,18 @@ public struct CoreDeckView: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
             )
-            
+
             // MARK: Emergency Quick Actions
             HStack(spacing: 8) {
                 Button {
                     state.purgeMemory()
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: license.isPro ? "trash.fill" : "lock.fill")
+                        if state.activeMaintenanceAction == .flushCache {
+                            ProgressView().scaleEffect(0.5).frame(width: 12, height: 12)
+                        } else {
+                            Image(systemName: license.isPro ? "trash.fill" : "lock.fill")
+                        }
                         Text(license.isPro ? state.t(.flushCache) : state.t(.flushCachePro))
                     }
                     .font(.system(size: 10, weight: .bold))
@@ -460,14 +538,20 @@ public struct CoreDeckView: View {
                     .background(license.isPro ? Color.secondary.opacity(0.12) : Color.secondary.opacity(0.06))
                     .foregroundColor(license.isPro ? .primary : .secondary)
                     .cornerRadius(6)
+                    .opacity(state.activeMaintenanceAction == .purgeVram ? 0.5 : 1.0)
                 }
                 .buttonStyle(.plain)
-                
+                .disabled(state.isMaintenanceBusy)
+
                 Button {
                     state.unloadAIModels()
                 } label: {
                     HStack(spacing: 4) {
-                        Image(systemName: license.isPro ? "cpu.fill" : "lock.fill")
+                        if state.activeMaintenanceAction == .purgeVram {
+                            ProgressView().scaleEffect(0.5).frame(width: 12, height: 12)
+                        } else {
+                            Image(systemName: license.isPro ? "cpu.fill" : "lock.fill")
+                        }
                         Text(license.isPro ? state.t(.ejectAi) : state.t(.ejectAiPro))
                     }
                     .font(.system(size: 10, weight: .bold))
@@ -476,10 +560,12 @@ public struct CoreDeckView: View {
                     .padding(.vertical, 6)
                     .background(license.isPro ? Color.cyan.opacity(0.12) : Color.secondary.opacity(0.06))
                     .cornerRadius(6)
+                    .opacity(state.activeMaintenanceAction == .flushCache ? 0.5 : 1.0)
                 }
                 .buttonStyle(.plain)
+                .disabled(state.isMaintenanceBusy)
             }
-            
+
             // MARK: Coffee Mode (Anti-Sleep)
             HStack(spacing: 8) {
                 Button {
@@ -494,13 +580,13 @@ public struct CoreDeckView: View {
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundColor(coffee.isActive ? .orange : (license.isPro ? .primary : .secondary))
                         }
-                        
+
                         VStack(alignment: .leading, spacing: 1) {
                             HStack(spacing: 5) {
                                 Text(license.isPro ? state.t(.coffeeTitle) : state.t(.coffeeTitlePro))
                                     .font(.system(size: 10, weight: .bold))
                                     .foregroundColor(coffee.isActive ? .orange : .primary)
-                                
+
                                 if coffee.isActive {
                                     Text(coffee.currentDuration.shortBadge)
                                         .font(.system(size: 8, weight: .heavy, design: .monospaced))
@@ -511,24 +597,24 @@ public struct CoreDeckView: View {
                                         .clipShape(Capsule())
                                 }
                             }
-                            
+
                             Text(coffee.statusSubtitle(lang: state.language))
                                 .font(.system(size: 9))
                                 .foregroundColor(.secondary)
                                 .lineLimit(1)
                         }
-                        
+
                         Spacer()
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                
+
                 if license.isPro {
                     Menu {
                         ForEach(CoffeeDuration.allCases) { dur in
                             Button {
-                                coffee.start(duration: dur)
+                                state.startCoffee(duration: dur)
                             } label: {
                                 HStack {
                                     Text(dur.title(lang: state.language))
@@ -541,7 +627,7 @@ public struct CoreDeckView: View {
                         if coffee.isActive {
                             Divider()
                             Button(role: .destructive) {
-                                coffee.stop()
+                                state.stopCoffee()
                             } label: {
                                 Label(state.language == .en ? "Turn Off" : "Wyłącz", systemImage: "xmark.circle")
                             }
@@ -567,7 +653,7 @@ public struct CoreDeckView: View {
             // MARK: AWDL Guard (Gaming Wi-Fi)
             HStack(spacing: 8) {
                 Button {
-                    awdlGuard.toggle()
+                    state.toggleAwdl()
                 } label: {
                     HStack(spacing: 8) {
                         ZStack {
@@ -618,25 +704,23 @@ public struct CoreDeckView: View {
 
                 Menu {
                     Button {
-                        awdlGuard.setAwdl(enabled: false)
+                        state.setAwdl(enabled: false)
                     } label: {
                         Label(state.language == .en ? "Disable AWDL (Gaming)" : "Wyłącz AWDL (Gaming)", systemImage: "bolt.shield.fill")
                     }
                     Button {
-                        awdlGuard.setAwdl(enabled: true)
+                        state.setAwdl(enabled: true)
                     } label: {
                         Label(state.language == .en ? "Restore AWDL / AirDrop" : "Przywróć AWDL / AirDrop", systemImage: "antenna.radiowaves.left.and.right")
                     }
                     Divider()
                     Button {
-                        let pb = NSPasteboard.general
-                        pb.clearContents()
-                        pb.setString("sudo brew services start arielkap/tap/awdl-guard", forType: .string)
+                        state.copyAwdlServiceCommand()
                     } label: {
                         Label(state.language == .en ? "Copy Auto-Service Command" : "Kopiuj komendę Auto-Serwisu", systemImage: "doc.on.doc")
                     }
                     Button {
-                        awdlGuard.refreshStatus()
+                        awdlGuard.refreshStatus(includeServiceCheck: true)
                     } label: {
                         Label(state.language == .en ? "Refresh Status" : "Odśwież status", systemImage: "arrow.clockwise")
                     }
@@ -656,7 +740,7 @@ public struct CoreDeckView: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(!awdlGuard.isAwdlUp ? Color.cyan.opacity(0.4) : (awdlGuard.isGeForceNowRunning ? Color.yellow.opacity(0.35) : Color.secondary.opacity(0.12)), lineWidth: 1)
             )
-            
+
             // MARK: Remote Server / VPS Telemetry Card & Configuration Table
             VStack(alignment: .leading, spacing: 8) {
                 // Header
@@ -665,14 +749,14 @@ public struct CoreDeckView: View {
                         Circle()
                             .fill(state.activeServer != nil ? (license.isPro ? ((state.vps?.isOnline == true) ? Color.green : Color.red) : Color.yellow) : Color.secondary)
                             .frame(width: 7, height: 7)
-                        
+
                         Text(state.activeServer != nil ? state.activeServer!.name.uppercased() : state.t(.vpsTelemetryTitle))
                             .font(.system(size: 10, weight: .bold, design: .monospaced))
                             .lineLimit(1)
                     }
-                    
+
                     Spacer()
-                    
+
                     // Buttons
                     if state.activeServer != nil && license.isPro {
                         if state.isVpsLoading {
@@ -690,7 +774,7 @@ public struct CoreDeckView: View {
                             .foregroundColor(.secondary)
                         }
                     }
-                    
+
                     // Open Dedicated Server Manager Window
                     Button {
                         openServerManager(startAdding: state.servers.isEmpty)
@@ -709,7 +793,7 @@ public struct CoreDeckView: View {
                     }
                     .buttonStyle(.plain)
                 }
-                
+
                 // Telemetry Display
                 if let server = state.activeServer {
                     // Multi-server switcher pills if more than 1 server
@@ -734,7 +818,7 @@ public struct CoreDeckView: View {
                             }
                         }
                     }
-                    
+
                     if license.isPro {
                         if let vps = state.vps {
                             HStack(spacing: 8) {
@@ -795,7 +879,7 @@ public struct CoreDeckView: View {
                             Text(state.t(.vpsPromoDesc))
                                 .font(.system(size: 10))
                                 .foregroundColor(.secondary)
-                            
+
                             Button {
                                 withAnimation {
                                     license.showActivationSheet = true
@@ -831,7 +915,7 @@ public struct CoreDeckView: View {
                         Text(state.t(.noServerEmptyDesc))
                             .font(.system(size: 9))
                             .foregroundColor(.secondary)
-                        
+
                         Button {
                             openServerManager(startAdding: true)
                         } label: {
@@ -858,7 +942,7 @@ public struct CoreDeckView: View {
                 RoundedRectangle(cornerRadius: 8)
                     .stroke(Color.secondary.opacity(0.15), lineWidth: 1)
             )
-            
+
             // MARK: Footer Settings
             VStack(spacing: 6) {
                 HStack {
@@ -868,9 +952,9 @@ public struct CoreDeckView: View {
                             .foregroundColor(.secondary)
                     }
                     .toggleStyle(.checkbox)
-                    
+
                     Spacer()
-                    
+
                     Toggle(isOn: Binding(
                         get: { state.launchAtLogin },
                         set: { _ in state.toggleLaunchAtLogin() }
@@ -881,7 +965,7 @@ public struct CoreDeckView: View {
                     }
                     .toggleStyle(.checkbox)
                 }
-                
+
                 HStack {
                     if license.isPro {
                         Text(state.t(.proActive))
@@ -892,9 +976,9 @@ public struct CoreDeckView: View {
                             .font(.system(size: 9, design: .monospaced))
                             .foregroundColor(.secondary.opacity(0.8))
                     }
-                    
+
                     Spacer()
-                    
+
                     // Language Switcher Flag Button
                     Button {
                         state.toggleLanguage()
@@ -912,7 +996,7 @@ public struct CoreDeckView: View {
                         .cornerRadius(4)
                     }
                     .buttonStyle(.plain)
-                    
+
                     Text("v2.2 Native Swift")
                         .font(.system(size: 9, design: .monospaced))
                         .foregroundColor(.secondary.opacity(0.5))
@@ -922,5 +1006,16 @@ public struct CoreDeckView: View {
         }
         .padding(12)
         .frame(width: 350)
+        .background(
+            PopoverVisibilityObserver { visible in
+                state.setPopoverVisible(visible)
+            }
+        )
+        .onAppear {
+            state.setPopoverVisible(true)
+        }
+        .onDisappear {
+            state.setPopoverVisible(false)
+        }
     }
 }

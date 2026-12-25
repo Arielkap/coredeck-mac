@@ -1,7 +1,7 @@
 # CoreDeck for macOS (Native Apple Silicon)
 
 > **The Ultimate Power-User HUD for Apple Silicon & Cloud Fleet.**  
-> Built with pure native Swift 6 and SwiftUI. Zero external dependencies. 768 KB footprint.
+> Built with pure native Swift 6 and SwiftUI. Zero external dependencies. ~840 KB stripped binary footprint.
 
 ![CoreDeck Menu Bar HUD Showcase](website/coredeck-hud-showcase.jpg)
 
@@ -23,13 +23,13 @@
 * **Disk Space Monitor:** Real-time APFS volume available capacity.
 
 ### 3. Top Memory Consumers (Hogs) with Instant Kill
-* Real-time extraction of top 5 memory-hungry processes.
-* Smart recognition of AI models (Ollama, PyTorch), browsers (Arc, Chrome, Safari), and dev tools (Docker, Xcode, agy).
-* Direct **TERM** (graceful) and **KILL** (forced `SIGKILL`) buttons per process.
+* Real-time native `libproc` (`ri_phys_footprint`) extraction of top memory-hungry processes (**Free: Top 3**, **Pro: Top 5**) — zero subprocess forks and zero polling while the popover is closed.
+* Smart recognition of AI models (Ollama, MLX, Draw Things, LM Studio), browsers (Brave, Arc, Chrome, Firefox, Safari), and dev tools (Docker, Xcode, VS Code, Cursor, Antigravity).
+* Direct **TERM** (graceful) and **KILL** (forced `SIGKILL`) buttons per process (Pro).
 
 ### 4. Emergency Action Controls (AI VRAM & Cache Purge)
-* **Flush Cache:** Runs filesystem and page cache sync (`Darwin.sync()`) and relieves inactive Metal/page pressure.
-* **Eject AI VRAM / Runner Killer:** Connects to local Ollama API (`localhost:11434`, `keep_alive: 0`) and cleanly terminates runaway local AI runners (`ollama_llama_server`, `llama-server`, `mlx_lm`, `lms-server`, `whisper-metal`, `comfyui`, `vllm`).
+* **Flush Cache:** Runs filesystem sync (`Darwin.sync()`) and bounded gentle VM pressure (capped at 2 GB with swap-growth abort guard) off the main thread.
+* **Purge VRAM & Cache (Runner Killer):** Connects to local Ollama API (`127.0.0.1:11434`, `keep_alive: 0`) and cleanly terminates runaway local AI runners via native `libproc` + `KERN_PROCARGS2` matching (`ollama_llama_server`, `llama-server`, `llama-cli`, `llama-bench`, `mlx_lm`, `lms-server`, `whisper-metal`, `whisper-cli`, `comfyui`, `vllm`, `llama_cpp`).
 
 ### 5. Native Coffee Mode + 30% Battery Sentinel Guard
 * Zero-CPU anti-sleep via native Darwin `IOPMAssertionCreateWithName` (`15m`, `30m`, `1h`, `2h`, `∞`).
@@ -38,7 +38,7 @@
 ### 6. Fleet Telemetry & Multi-Server VPS Manager (v2.2, Dual Mode)
 * **Dedicated VPS Manager Window:** Manage unlimited Linux VPS nodes with **Magic Paste**, macOS **Keychain** credential storage, live `stderr` diagnostics, and English/Polish (`EN`/`PL`) switching.
 * **Mode 1: Direct SSH Connection (Zero-Setup):** Connects over native OpenSSH (Hetzner / AWS / DigitalOcean / Ubuntu / Debian) and reads `/proc` in ~15ms with zero remote software required.
-* **Mode 2: HTTP Agent (1-Liner Script):** One-command installer (`tools/install_agent.sh`) deploying a lightweight systemd micro-daemon on port 9123 (`X-API-Key` / `Bearer`).
+* **Mode 2: HTTP Agent (1-Liner Script):** One-command installer (`tools/install_agent.sh`) deploying a hardened, bounded-concurrency systemd micro-daemon bound to `127.0.0.1:9123` by default (header-only `X-API-Key` / `Bearer` auth; expose via HTTPS reverse proxy, Tailscale, SSH tunnel, or `COREDECK_AGENT_BIND`).
 
 ![CoreDeck Dedicated VPS Manager Window](website/vps-manager-v22.jpg)
 
@@ -51,7 +51,7 @@
 
 | Feature | CoreDeck (`v2.2`) | iStat Menus | Stats (OSS) | Amphetamine |
 | :--- | :---: | :---: | :---: | :---: |
-| **Native Swift 6 / Apple Silicon Footprint** | **768 KB** | ~120 MB+ | ~40 MB | ~25 MB |
+| **Native Swift 6 / Apple Silicon Footprint** | **~840 KB** | ~120 MB+ | ~40 MB | ~25 MB |
 | **1-Click Ollama / MLX VRAM Eject** | **Yes** | No | No | No |
 | **SSH Linux VPS Monitor (Zero-Agent)** | **Yes** | No | No | No |
 | **Coffee Mode + 30% Battery Sentinel** | **Yes** | No | No | Partial |
@@ -73,8 +73,8 @@ brew install --cask coredeck
 
 ### Option 2: Direct Signed DMG
 Download from the official page: **[https://armako.co.uk/coredeck/](https://armako.co.uk/coredeck/)**
-* **[CoreDeck-Installer.dmg](https://armako.co.uk/coredeck/CoreDeck-Installer.dmg)** (3.2 MB, Apple Silicon Native)
-* SHA256: `525e399770f144d3f93a18b123db2452d522e095ea3287ef8e2bce78bc014749`
+* **[CoreDeck-Installer.dmg](https://armako.co.uk/coredeck/CoreDeck-Installer.dmg)** (2.9 MB, Apple Silicon Native)
+* SHA256: `ee7865eea8cb0629fdaad2632cc769dfef07fbdac741d25ec8849e09737fe28c`
 
 ---
 
@@ -94,4 +94,9 @@ To re-compile and package into a standalone `.app` bundle:
 ./package.sh
 ```
 
-This compiles a release binary with full optimizations and produces `CoreDeck.app` and `CoreDeck-Installer.dmg`.
+This compiles a stripped release binary (`-Osize` + `-dead_strip` + `strip`) and produces `CoreDeck.app` and `CoreDeck-Installer.dmg`.
+
+To run the Swift Testing unit suite (with Xcode or Apple CommandLineTools):
+```bash
+swift test -Xswiftc -plugin-path -Xswiftc /Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing
+```

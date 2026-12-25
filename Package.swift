@@ -9,6 +9,10 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "CoreDeck"
+        ),
+        .testTarget(
+            name: "CoreDeckTests",
+            dependencies: ["CoreDeck"]
         )
     ]
 )

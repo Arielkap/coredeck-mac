@@ -1,6 +1,12 @@
 import Foundation
 import Security
 
+public enum KeychainLoadResult: Equatable, Sendable {
+    case found(String)
+    case notFound
+    case error(OSStatus)
+}
+
 public enum KeychainHelper {
     private static let service = "com.arielkap.CoreDeck.vps"
 
@@ -28,6 +34,11 @@ public enum KeychainHelper {
             return true
         }
 
+        // Only attempt insert if item does not exist; never silently mask locked/permission errors
+        guard updateStatus == errSecItemNotFound else {
+            return false
+        }
+
         var addQuery = query
         addQuery[kSecValueData as String] = data
         addQuery[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
@@ -35,7 +46,7 @@ public enum KeychainHelper {
         return addStatus == errSecSuccess
     }
 
-    public static func load(key: String) -> String? {
+    public static func loadResult(key: String) -> KeychainLoadResult {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -46,10 +57,23 @@ public enum KeychainHelper {
 
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else {
-            return nil
+        if status == errSecItemNotFound {
+            return .notFound
         }
-        return String(data: data, encoding: .utf8)
+        guard status == errSecSuccess else {
+            return .error(status)
+        }
+        guard let data = result as? Data, let decoded = String(data: data, encoding: .utf8) else {
+            return .error(errSecDecode)
+        }
+        return .found(decoded)
+    }
+
+    public static func load(key: String) -> String? {
+        if case .found(let value) = loadResult(key: key) {
+            return value
+        }
+        return nil
     }
 
     public static func delete(key: String) {

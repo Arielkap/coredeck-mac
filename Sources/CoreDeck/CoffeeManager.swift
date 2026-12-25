@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import AppKit
 import Combine
 import IOKit.pwr_mgt
 import IOKit.ps
@@ -8,6 +9,12 @@ public struct PowerTelemetry: Sendable, Equatable {
     public let isPluggedIn: Bool
     public let batteryPercentage: Int?
     public let isCharging: Bool
+
+    public init(isPluggedIn: Bool, batteryPercentage: Int?, isCharging: Bool) {
+        self.isPluggedIn = isPluggedIn
+        self.batteryPercentage = batteryPercentage
+        self.isCharging = isCharging
+    }
 }
 
 public func getSystemPowerTelemetry() -> PowerTelemetry {
@@ -17,7 +24,7 @@ public func getSystemPowerTelemetry() -> PowerTelemetry {
     guard let sources = IOPSCopyPowerSourcesList(snapshot)?.takeRetainedValue() as? [CFTypeRef] else {
         return PowerTelemetry(isPluggedIn: true, batteryPercentage: nil, isCharging: false)
     }
-    
+
     for ps in sources {
         if let info = IOPSGetPowerSourceDescription(snapshot, ps)?.takeUnretainedValue() as? [String: Any] {
             let state = info[kIOPSPowerSourceStateKey as String] as? String
@@ -25,7 +32,7 @@ public func getSystemPowerTelemetry() -> PowerTelemetry {
             let curCap = info[kIOPSCurrentCapacityKey as String] as? Int
             let maxCap = info[kIOPSMaxCapacityKey as String] as? Int
             let isCharging = info[kIOPSIsChargingKey as String] as? Bool ?? false
-            
+
             var pct: Int? = nil
             if let cur = curCap, let max = maxCap, max > 0 {
                 pct = Int((Double(cur) / Double(max)) * 100.0)
@@ -42,9 +49,9 @@ public enum CoffeeDuration: String, CaseIterable, Sendable, Identifiable {
     case minutes30 = "30m"
     case minutes60 = "1h"
     case minutes120 = "2h"
-    
+
     public var id: String { rawValue }
-    
+
     public var seconds: Int? {
         switch self {
         case .indefinite: return nil
@@ -54,7 +61,7 @@ public enum CoffeeDuration: String, CaseIterable, Sendable, Identifiable {
         case .minutes120: return 120 * 60
         }
     }
-    
+
     public func title(lang: AppLanguage) -> String {
         switch self {
         case .indefinite:
@@ -69,7 +76,7 @@ public enum CoffeeDuration: String, CaseIterable, Sendable, Identifiable {
             return lang == .en ? "2 Hours" : "2 Godziny"
         }
     }
-    
+
     public var shortBadge: String {
         switch self {
         case .indefinite: return "∞"
@@ -81,51 +88,110 @@ public enum CoffeeDuration: String, CaseIterable, Sendable, Identifiable {
     }
 }
 
+private func coffeePowerSourceCallback(_ context: UnsafeMutableRawPointer?) {
+    guard let context else { return }
+    let manager = Unmanaged<CoffeeManager>.fromOpaque(context).takeUnretainedValue()
+    Task { @MainActor in
+        manager.handlePowerSourceChanged()
+    }
+}
+
 @MainActor
 public final class CoffeeManager: ObservableObject {
     public static let shared = CoffeeManager()
-    
+
     @Published public private(set) var isActive: Bool = false
     @Published public private(set) var currentDuration: CoffeeDuration = .indefinite
     @Published public private(set) var remainingSeconds: Int? = nil
     @Published public var batterySafetyThreshold: Int = 30
     @Published public private(set) var currentPower: PowerTelemetry = getSystemPowerTelemetry()
     @Published public private(set) var guardAlertMessage: String? = nil
-    
+
     private var assertionID: IOPMAssertionID = 0
-    private var countdownTimer: AnyCancellable?
-    
-    private init() {}
-    
+    private var endDate: Date? = nil
+    private var sessionEpoch: UInt64 = 0
+    private var expirationWorkItem: DispatchWorkItem?
+    private var uiCountdownTimer: AnyCancellable?
+    nonisolated(unsafe) private var powerRunLoopSource: CFRunLoopSource?
+    nonisolated(unsafe) private var wakeObserver: NSObjectProtocol?
+    private var isPopoverVisible: Bool = false
+    private var activeLanguage: AppLanguage = .en
+
+    private init() {
+        self.wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.handleSystemWake()
+            }
+        }
+    }
+
     deinit {
+        if let obs = wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+        }
+        if let src = powerRunLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes)
+        }
         if assertionID != 0 {
             IOPMAssertionRelease(assertionID)
         }
     }
-    
-    public func toggle(duration: CoffeeDuration = .indefinite) {
+
+    /// Pure Battery Sentinel invariant:
+    /// Coffee Mode is permitted iff plugged in, battery unknown (desktop Mac), or battery > threshold.
+    public static func shouldAllowCoffee(power: PowerTelemetry, threshold: Int) -> Bool {
+        if power.isPluggedIn { return true }
+        guard let pct = power.batteryPercentage else { return true }
+        return pct > threshold
+    }
+
+    /// Pure wall-clock expiration check across macOS sleep/wake transitions.
+    public static func isExpired(endDate: Date?, now: Date) -> Bool {
+        guard let endDate else { return false }
+        return now >= endDate
+    }
+
+    /// Popover-aware UI countdown: zero 1-second timer wakes while popover is closed.
+    public func setPopoverVisible(_ visible: Bool) {
+        guard isPopoverVisible != visible else { return }
+        isPopoverVisible = visible
+        syncUiCountdownTimer()
+    }
+
+    public func toggle(duration: CoffeeDuration = .indefinite, lang: AppLanguage = .en) {
         if isActive {
             stop()
         } else {
-            _ = start(duration: duration)
+            _ = start(duration: duration, lang: lang)
         }
     }
-    
+
     @discardableResult
-    public func start(duration: CoffeeDuration = .indefinite) -> Bool {
+    public func start(duration: CoffeeDuration = .indefinite, lang: AppLanguage = .en) -> Bool {
+        self.activeLanguage = lang
         releaseAssertion()
-        
+        stopMonitoring()
+
         let pwr = getSystemPowerTelemetry()
-        self.currentPower = pwr
-        
-        // Safety guard: Block starting Coffee Mode if running on battery at or below threshold
-        if !pwr.isPluggedIn, let pct = pwr.batteryPercentage, pct <= batterySafetyThreshold {
-            self.guardAlertMessage = "Bateria: \(pct)% (<= \(batterySafetyThreshold)%). Podłącz zasilacz."
+        if self.currentPower != pwr {
+            self.currentPower = pwr
+        }
+
+        // Battery Sentinel Guard: block activation on low battery without AC power
+        if !Self.shouldAllowCoffee(power: pwr, threshold: batterySafetyThreshold) {
+            let pct = pwr.batteryPercentage ?? 0
+            self.guardAlertMessage = lang == .en
+                ? "Battery \(pct)% (≤ \(batterySafetyThreshold)%). Connect power adapter."
+                : "Bateria: \(pct)% (≤ \(batterySafetyThreshold)%). Podłącz zasilacz."
             self.isActive = false
             return false
         }
         self.guardAlertMessage = nil
-        
+
         let reason = "CoreDeck: Coffee Mode Active" as CFString
         let success = IOPMAssertionCreateWithName(
             kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
@@ -133,12 +199,22 @@ public final class CoffeeManager: ObservableObject {
             reason,
             &assertionID
         )
-        
+
         if success == kIOReturnSuccess {
+            self.sessionEpoch &+= 1
             self.isActive = true
             self.currentDuration = duration
-            self.remainingSeconds = duration.seconds
-            startTimer()
+            if let secs = duration.seconds {
+                let targetDate = Date().addingTimeInterval(TimeInterval(secs))
+                self.endDate = targetDate
+                self.remainingSeconds = secs
+                scheduleExpiration(at: targetDate, epoch: self.sessionEpoch)
+            } else {
+                self.endDate = nil
+                self.remainingSeconds = nil
+            }
+            startPowerObserver()
+            syncUiCountdownTimer()
             return true
         } else {
             self.isActive = false
@@ -146,80 +222,137 @@ public final class CoffeeManager: ObservableObject {
             return false
         }
     }
-    
-    public func stop(reason: String? = nil) {
-        countdownTimer?.cancel()
-        countdownTimer = nil
+
+    public func stop() {
+        self.sessionEpoch &+= 1
+        stopMonitoring()
         releaseAssertion()
-        self.isActive = false
-        self.remainingSeconds = nil
+        self.endDate = nil
+        if self.isActive {
+            self.isActive = false
+        }
+        if self.remainingSeconds != nil {
+            self.remainingSeconds = nil
+        }
     }
-    
+
     private func releaseAssertion() {
         if assertionID != 0 {
             IOPMAssertionRelease(assertionID)
             assertionID = 0
         }
     }
-    
-    private func startTimer() {
-        countdownTimer?.cancel()
-        
-        var currentRemaining = remainingSeconds
-        // Run heartbeat every second to update remaining time AND monitor battery power
-        countdownTimer = Timer.publish(every: 1.0, on: .main, in: .common)
+
+    private func stopMonitoring() {
+        expirationWorkItem?.cancel()
+        expirationWorkItem = nil
+        uiCountdownTimer?.cancel()
+        uiCountdownTimer = nil
+        if let src = powerRunLoopSource {
+            CFRunLoopRemoveSource(CFRunLoopGetMain(), src, .commonModes)
+            powerRunLoopSource = nil
+        }
+    }
+
+    private func scheduleExpiration(at targetDate: Date, epoch: UInt64) {
+        expirationWorkItem?.cancel()
+        let delay = max(0.0, targetDate.timeIntervalSinceNow)
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.isActive, self.sessionEpoch == epoch else { return }
+                self.stop()
+            }
+        }
+        expirationWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Reconciles wall-clock deadline and battery state immediately after macOS wakes from sleep
+    /// (because `DispatchTime` pauses while the system sleeps).
+    private func handleSystemWake() {
+        guard isActive else { return }
+        if Self.isExpired(endDate: endDate, now: Date()) {
+            stop()
+            return
+        }
+        if let targetDate = endDate {
+            scheduleExpiration(at: targetDate, epoch: self.sessionEpoch)
+            syncUiCountdownTimer()
+        }
+        handlePowerSourceChanged()
+    }
+
+    /// Event-driven kernel power callback via `IOPSNotificationCreateRunLoopSource` (0.0% polling CPU).
+    private func startPowerObserver() {
+        guard powerRunLoopSource == nil else { return }
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        if let unmanagedSource = IOPSNotificationCreateRunLoopSource(coffeePowerSourceCallback, context) {
+            let source = unmanagedSource.takeRetainedValue()
+            powerRunLoopSource = source
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        }
+    }
+
+    fileprivate func handlePowerSourceChanged() {
+        guard isActive else { return }
+        let pwr = getSystemPowerTelemetry()
+        if self.currentPower != pwr {
+            self.currentPower = pwr
+        }
+        if !Self.shouldAllowCoffee(power: pwr, threshold: batterySafetyThreshold) {
+            let pct = pwr.batteryPercentage ?? 0
+            self.stop()
+            self.sendBatteryGuardNotification(batteryLevel: pct, lang: activeLanguage)
+        }
+    }
+
+    private func syncUiCountdownTimer() {
+        uiCountdownTimer?.cancel()
+        uiCountdownTimer = nil
+
+        guard isActive, let targetDate = endDate else { return }
+
+        let rem = max(0, Int(ceil(targetDate.timeIntervalSinceNow)))
+        if rem <= 0 {
+            stop()
+            return
+        }
+        if remainingSeconds != rem {
+            remainingSeconds = rem
+        }
+
+        // Only tick once per second while popover UI is actually visible
+        guard isPopoverVisible else { return }
+
+        uiCountdownTimer = Timer.publish(every: 1.0, tolerance: 0.2, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                guard let self = self, self.isActive else { return }
-                
-                // 1. Battery Sentinel check
-                let pwr = getSystemPowerTelemetry()
-                self.currentPower = pwr
-                
-                if !pwr.isPluggedIn, let pct = pwr.batteryPercentage, pct <= self.batterySafetyThreshold {
-                    self.stop(reason: "low_battery")
-                    self.sendBatteryGuardNotification(batteryLevel: pct)
-                    return
-                }
-                
-                // 2. Countdown if timed
-                if var secs = currentRemaining {
-                    secs -= 1
-                    currentRemaining = secs
-                    if secs <= 0 {
-                        self.stop()
-                    } else {
-                        self.remainingSeconds = secs
-                    }
+                guard let self, self.isActive, let target = self.endDate else { return }
+                let left = max(0, Int(ceil(target.timeIntervalSinceNow)))
+                if left <= 0 {
+                    self.stop()
+                } else if self.remainingSeconds != left {
+                    self.remainingSeconds = left
                 }
             }
     }
-    
-    private func sendBatteryGuardNotification(batteryLevel: Int) {
+
+    private func sendBatteryGuardNotification(batteryLevel: Int, lang: AppLanguage) {
         let title = "CoreDeck: Coffee Mode"
-        let body = "Ochrona baterii: wyłączono czuwanie (bateria spadła do \(batteryLevel)%). Ekran może teraz zasnąć."
+        let body = lang == .en
+            ? "Battery Sentinel: sleep prevention disabled (battery dropped to \(batteryLevel)%). Display can now sleep."
+            : "Ochrona baterii: wyłączono czuwanie (bateria spadła do \(batteryLevel)%). Ekran może teraz zasnąć."
         let script = "display notification \"\(body)\" with title \"☕️ \(title)\""
-        let task = Process()
-        task.launchPath = "/usr/bin/osascript"
-        task.arguments = ["-e", script]
-        try? task.run()
-    }
-    
-    public func formattedRemaining(lang: AppLanguage) -> String {
-        guard let secs = remainingSeconds else {
-            return lang == .en ? "Awake (Infinite)" : "Czuwa (Bez limitu)"
-        }
-        let mins = secs / 60
-        let s = secs % 60
-        if mins >= 60 {
-            let hours = mins / 60
-            let remMins = mins % 60
-            return String(format: "%dh %02dm", hours, remMins)
-        } else {
-            return String(format: "%02d:%02d", mins, s)
+
+        Task.detached(priority: .utility) {
+            _ = SystemTelemetry.runProcessWithTimeout(
+                executablePath: "/usr/bin/osascript",
+                arguments: ["-e", script],
+                timeoutSeconds: 5.0
+            )
         }
     }
-    
+
     public func statusSubtitle(lang: AppLanguage) -> String {
         if !isActive {
             return lang == .en ? "Display sleep enabled (normal)" : "Uśpienie ekranu aktywne"

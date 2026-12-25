@@ -1,208 +1,617 @@
 import Foundation
 import SwiftUI
+import AppKit
 import Combine
 import ServiceManagement
 
+/// Isolated ObservableObject for VPS Manager form fields so typing in the window
+/// never re-renders the MenuBarExtra HUD or menu bar label.
+@MainActor
+public final class ServerFormState: ObservableObject {
+    @Published public var connectionType: ServerConnectionType = .ssh
+    @Published public var quickConnect: String = ""
+    @Published public var parsedQuickConnect: ParsedSshInput = ParsedSshInput(host: "", user: nil, port: nil, keyPath: nil, wasSmartParsed: false)
+    @Published public var name: String = ""
+    @Published public var host: String = ""
+    @Published public var port: String = "22"
+    @Published public var user: String = "root"
+    @Published public var authType: String = "password" // "password" or "key"
+    @Published public var password: String = ""
+    @Published public var keyPath: String = "~/.ssh/id_ed25519"
+    @Published public var url: String = ""
+    @Published public var apiKey: String = ""
+    @Published public var editingServerId: UUID? = nil
+    @Published public var isShowingAddServer: Bool = false
+    @Published public var lastTestFailed: Bool = false
+    @Published public var showAdvancedOptions: Bool = false
+    @Published public var discoveredSshKeys: [String] = []
+    @Published public var testMessage: String? = nil
+    @Published public var isTesting: Bool = false
+
+    /// Monotonic form-session epoch preventing TOCTOU races between async test and Cancel/Edit switches.
+    public private(set) var formSessionEpoch: UInt64 = 0
+
+    public init() {}
+
+    public func refreshDiscoveredKeys() {
+        let keys = SshInputParser.discoverLocalSshKeys()
+        if discoveredSshKeys != keys {
+            discoveredSshKeys = keys
+        }
+    }
+
+    public func applyMagicPaste(_ raw: String) {
+        let parsed = SshInputParser.parse(raw)
+        self.parsedQuickConnect = parsed
+        self.host = parsed.host
+        if let u = parsed.user {
+            self.user = u
+        } else if self.user.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            self.user = "root"
+        }
+        if let p = parsed.port {
+            self.port = "\(p)"
+        }
+        if let k = parsed.keyPath {
+            self.keyPath = k
+            self.authType = "key"
+        }
+        self.lastTestFailed = false
+    }
+
+    public func buildDraftConfig() -> VpsServerConfig {
+        let finalName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanUser = user.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parsedPort = Int(port.trimmingCharacters(in: .whitespacesAndNewlines))
+        let safePort = parsedPort.flatMap { (1...65535).contains($0) ? $0 : nil } ?? 22
+
+        return VpsServerConfig(
+            id: editingServerId ?? UUID(),
+            name: finalName,
+            connectionType: connectionType,
+            host: host.trimmingCharacters(in: .whitespacesAndNewlines),
+            port: safePort,
+            user: cleanUser.isEmpty ? "root" : cleanUser,
+            authType: authType,
+            password: password,
+            keyPath: keyPath.trimmingCharacters(in: .whitespacesAndNewlines),
+            urlString: url.trimmingCharacters(in: .whitespacesAndNewlines),
+            apiKey: apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+    }
+
+    public func resetForAdd() {
+        formSessionEpoch &+= 1
+        self.editingServerId = nil
+        self.connectionType = .ssh
+        self.quickConnect = ""
+        self.parsedQuickConnect = ParsedSshInput(host: "", user: nil, port: nil, keyPath: nil, wasSmartParsed: false)
+        self.name = ""
+        self.host = ""
+        self.port = "22"
+        self.user = "root"
+        self.authType = "password"
+        self.password = ""
+        refreshDiscoveredKeys()
+        self.keyPath = discoveredSshKeys.first ?? "~/.ssh/id_ed25519"
+        self.url = ""
+        self.apiKey = ""
+        self.isShowingAddServer = true
+        self.testMessage = nil
+        self.lastTestFailed = false
+        self.isTesting = false
+    }
+
+    public func populateForEdit(_ server: VpsServerConfig) {
+        formSessionEpoch &+= 1
+        self.editingServerId = server.id
+        self.connectionType = server.connectionType
+        self.name = server.name
+        self.host = server.host
+        self.port = "\(server.port)"
+        self.user = server.user
+        let qc = server.port == 22 ? "\(server.user)@\(server.host)" : "ssh -p \(server.port) \(server.user)@\(server.host)"
+        self.quickConnect = qc
+        self.parsedQuickConnect = SshInputParser.parse(qc)
+        self.authType = server.authType
+        self.password = server.password
+        self.keyPath = server.keyPath.isEmpty ? "~/.ssh/id_ed25519" : server.keyPath
+        self.url = server.urlString
+        self.apiKey = server.apiKey
+        self.isShowingAddServer = true
+        self.testMessage = nil
+        self.lastTestFailed = false
+        self.isTesting = false
+        self.showAdvancedOptions = (server.connectionType == .http || server.port != 22 || server.authType == "key")
+    }
+
+    public func cancelEdit() {
+        formSessionEpoch &+= 1
+        self.editingServerId = nil
+        self.isShowingAddServer = false
+        self.testMessage = nil
+        self.lastTestFailed = false
+        self.isTesting = false
+    }
+}
+
+public enum MaintenanceAction: Equatable, Sendable {
+    case flushCache
+    case purgeVram
+}
+
 @MainActor
 public final class AppState: ObservableObject {
-    @Published public var stats: SystemTelemetry.LocalStats
-    @Published public var hogs: [ProcessHog] = []
-    
+    @Published public private(set) var stats: SystemTelemetry.LocalStats
+    @Published public private(set) var hogs: [ProcessHog] = []
+    @Published public private(set) var menuBarText: String = ""
+
     // Server / VPS Telemetry & Management
     @Published public var servers: [VpsServerConfig] = []
     @Published public var selectedServerId: UUID? = nil
     @Published public var vps: VpsTelemetry?
     @Published public var isVpsLoading: Bool = false
-    @Published public var isConfiguringServers: Bool = false
-    @Published public var serverTestMessage: String? = nil
-    @Published public var isTestingServer: Bool = false
-    
-    // Server Edit Form State (stored in AppState to avoid CLI macro issues)
-    @Published public var inputServerConnectionType: ServerConnectionType = .ssh
-    @Published public var inputServerQuickConnect: String = ""
-    @Published public var inputServerName: String = ""
-    @Published public var inputServerHost: String = ""
-    @Published public var inputServerPort: String = "22"
-    @Published public var inputServerUser: String = "root"
-    @Published public var inputServerAuthType: String = "password" // "password" or "key"
-    @Published public var inputServerPassword: String = ""
-    @Published public var inputServerKeyPath: String = "~/.ssh/id_ed25519"
-    @Published public var inputServerUrl: String = ""
-    @Published public var inputServerKey: String = ""
-    @Published public var editingServerId: UUID? = nil
-    @Published public var isShowingAddServer: Bool = false
-    @Published public var lastTestFailed: Bool = false
-    @Published public var showAdvancedServerOptions: Bool = false
-    @Published public var discoveredSshKeys: [String] = SshInputParser.discoverLocalSshKeys()
-    
-    @Published public var isCompact: Bool = false
+    @Published public var activeMaintenanceAction: MaintenanceAction? = nil
+
+    public var isMaintenanceBusy: Bool { activeMaintenanceAction != nil }
+
+    // Isolated VPS form state (non-@Published reference -> zero HUD re-renders while typing)
+    public let serverForm = ServerFormState()
+
+    @Published public var isCompact: Bool {
+        didSet {
+            UserDefaults.standard.set(isCompact, forKey: compactStorageKey)
+            recomputeMenuBarText()
+        }
+    }
     @Published public var launchAtLogin: Bool = false
     @Published public var statusMessage: String?
     @Published public var showReactorPopover: Bool = false
-    
+
     // Localization
     @Published public var language: AppLanguage = .en
+
     private let languageStorageKey = "com.arielkap.CoreDeck.language"
-    
+    private let compactStorageKey = "com.arielkap.CoreDeck.isCompact"
     private let serversStorageKey = "com.arielkap.CoreDeck.servers"
     private let selectedServerStorageKey = "com.arielkap.CoreDeck.selectedServerId"
-    
+
     private var localTimer: AnyCancellable?
     private var vpsTimer: AnyCancellable?
     private var coffeeCancellable: AnyCancellable?
-    
+    private var licenseCancellable: AnyCancellable?
+    nonisolated(unsafe) private var workspaceObservers: [NSObjectProtocol] = []
+    nonisolated(unsafe) private var terminateObserver: NSObjectProtocol?
+
+    private var isPopoverVisible: Bool = false
+    private var isSystemAsleep: Bool = false
+    private var isLocalRefreshing: Bool = false
+    private var pendingForceDisk: Bool = false
+    private var pendingIncludeProcesses: Bool = false
+    private var hasPendingLocalRefresh: Bool = false
+    private var latestBackgroundStats: SystemTelemetry.LocalStats
+
+    private var vpsRequestEpoch: UInt64 = 0
+    private var vpsTask: Task<Void, Never>?
+    private var serverTestTask: Task<Void, Never>?
+    private var statusDismissTask: Task<Void, Never>?
+    private var unloadedKeychainServerIds: Set<UUID> = []
+
     public init() {
-        self.stats = SystemTelemetry.shared.fetchLocalStats()
+        let initialStats = SystemTelemetry.shared.fetchLocalStats(forceDiskRefresh: true)
+        self.stats = initialStats
+        self.latestBackgroundStats = initialStats
+        self.isCompact = UserDefaults.standard.bool(forKey: compactStorageKey)
+
         if #available(macOS 13.0, *) {
             self.launchAtLogin = (SMAppService.mainApp.status == .enabled)
         }
-        
-        // Load Language (default to English for commercial release)
+
         if let savedLang = UserDefaults.standard.string(forKey: languageStorageKey),
            let lang = AppLanguage(rawValue: savedLang) {
             self.language = lang
         } else {
             self.language = .en
         }
-        
+
         self.loadServers()
-        self.refreshLocal()
+        self.recomputeMenuBarText()
+        self.setupLifecycleObservers()
+        self.startTimers()
         self.refreshVps()
-        
-        // Local stats refresh every 4 seconds
-        self.localTimer = Timer.publish(every: 4.0, on: .main, in: .common)
+
+        // Coffee Mode menu bar emoji sync (deduplicated)
+        self.coffeeCancellable = CoffeeManager.shared.$isActive
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.recomputeMenuBarText()
+            }
+
+        // License changes may enable/disable VPS polling
+        self.licenseCancellable = LicenseManager.shared.$isPro
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.syncVpsTimer()
+                self?.recomputeMenuBarText()
+            }
+    }
+
+    deinit {
+        vpsTask?.cancel()
+        serverTestTask?.cancel()
+        statusDismissTask?.cancel()
+        for obs in workspaceObservers {
+            NSWorkspace.shared.notificationCenter.removeObserver(obs)
+        }
+        if let obs = terminateObserver {
+            NotificationCenter.default.removeObserver(obs)
+        }
+    }
+
+    // MARK: - Popover & Sleep Lifecycle
+
+    public func setPopoverVisible(_ visible: Bool) {
+        guard isPopoverVisible != visible else { return }
+        isPopoverVisible = visible
+        AwdlGuardManager.shared.setPopoverVisible(visible)
+        CoffeeManager.shared.setPopoverVisible(visible)
+
+        if visible {
+            if self.stats != self.latestBackgroundStats {
+                self.stats = self.latestBackgroundStats
+            }
+            self.refreshLocal(forceDisk: false, includeProcesses: true)
+        }
+    }
+
+    private func setupLifecycleObservers() {
+        let nc = NSWorkspace.shared.notificationCenter
+
+        let sleepNames: [NSNotification.Name] = [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification
+        ]
+        for name in sleepNames {
+            let obs = nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.handleSystemSleep()
+                }
+            }
+            workspaceObservers.append(obs)
+        }
+
+        let wakeNames: [NSNotification.Name] = [
+            NSWorkspace.didWakeNotification,
+            NSWorkspace.screensDidWakeNotification
+        ]
+        for name in wakeNames {
+            let obs = nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.handleSystemWake()
+                }
+            }
+            workspaceObservers.append(obs)
+        }
+
+        // Guarantee child SSH processes & temporary askpass scripts are cleaned on quit
+        terminateObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.willTerminateNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            SystemTelemetry.cleanupActiveResources()
+        }
+    }
+
+    private func handleSystemSleep() {
+        isSystemAsleep = true
+        localTimer?.cancel()
+        localTimer = nil
+        vpsTimer?.cancel()
+        vpsTimer = nil
+        vpsTask?.cancel()
+        vpsTask = nil
+        if isVpsLoading {
+            isVpsLoading = false
+        }
+    }
+
+    private func handleSystemWake() {
+        guard isSystemAsleep else { return }
+        isSystemAsleep = false
+        startTimers()
+        refreshLocal(forceDisk: true, includeProcesses: isPopoverVisible)
+        refreshVps()
+    }
+
+    private func startTimers() {
+        guard !isSystemAsleep else { return }
+
+        // Local stats every 5.0s with 1.5s tolerance for macOS Timer Coalescing & low energy impact
+        localTimer?.cancel()
+        localTimer = Timer.publish(every: 5.0, tolerance: 1.5, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
-                self?.refreshLocal()
+                guard let self else { return }
+                self.refreshLocal(forceDisk: false, includeProcesses: self.isPopoverVisible)
             }
-            
-        // VPS stats refresh every 25 seconds
-        self.vpsTimer = Timer.publish(every: 25.0, on: .main, in: .common)
+
+        syncVpsTimer()
+    }
+
+    private func syncVpsTimer() {
+        vpsTimer?.cancel()
+        vpsTimer = nil
+
+        guard !isSystemAsleep, LicenseManager.shared.isPro, activeServer != nil else {
+            return
+        }
+
+        // VPS stats every 30.0s with 5.0s tolerance — only scheduled when Pro + active server exists
+        vpsTimer = Timer.publish(every: 30.0, tolerance: 5.0, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in
                 self?.refreshVps()
             }
-            
-        // Coffee Mode state listener
-        self.coffeeCancellable = CoffeeManager.shared.$isActive
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in
-                self?.objectWillChange.send()
-            }
     }
-    
+
+    // MARK: - Localization & Formatting
+
     public func t(_ key: L10nKey) -> String {
         return L10n.text(key, lang: language)
     }
-    
+
     public func toggleLanguage() {
-        self.language = (self.language == .en) ? .pl : .en
-        UserDefaults.standard.set(self.language.rawValue, forKey: languageStorageKey)
+        setLanguage(language == .en ? .pl : .en)
     }
-    
+
     public func setLanguage(_ lang: AppLanguage) {
         self.language = lang
-        UserDefaults.standard.set(self.language.rawValue, forKey: languageStorageKey)
+        UserDefaults.standard.set(lang.rawValue, forKey: languageStorageKey)
     }
-    
+
     public var activeServer: VpsServerConfig? {
         if let id = selectedServerId, let found = servers.first(where: { $0.id == id && $0.isEnabled }) {
             return found
         }
         return servers.first(where: { $0.isEnabled })
     }
-    
+
+    nonisolated public static func reactorLevel(for stats: SystemTelemetry.LocalStats) -> Int {
+        if stats.usedSwapGB > 1.5 || stats.ramPercent > 88.0 {
+            return 2 // critical
+        } else if stats.usedSwapGB > 0.5 || stats.ramPercent > 75.0 {
+            return 1 // elevated
+        } else {
+            return 0 // optimal
+        }
+    }
+
     public var reactorStatus: (icon: String, color: Color, label: String) {
-        if stats.usedSwapGB > 1.5 || stats.ramPercent > 88.0 {
-            return ("flame.fill", .red, t(.criticalLoad))
-        } else if stats.usedSwapGB > 0.5 || stats.ramPercent > 75.0 {
-            return ("bolt.fill", .orange, t(.elevated))
-        } else {
-            return ("checkmark.circle.fill", .green, t(.optimal))
+        switch Self.reactorLevel(for: stats) {
+        case 2: return ("flame.fill", .red, t(.criticalLoad))
+        case 1: return ("bolt.fill", .orange, t(.elevated))
+        default: return ("checkmark.circle.fill", .green, t(.optimal))
         }
     }
-    
+
     public var reactorAdvice: (title: String, body: String) {
-        if stats.usedSwapGB > 1.5 || stats.ramPercent > 88.0 {
-            return (t(.reactorCriticalTitle), t(.reactorCriticalBody))
-        } else if stats.usedSwapGB > 0.5 || stats.ramPercent > 75.0 {
-            return (t(.reactorElevatedTitle), t(.reactorElevatedBody))
-        } else {
-            return (t(.reactorOptimalTitle), t(.reactorOptimalBody))
+        switch Self.reactorLevel(for: stats) {
+        case 2: return (t(.reactorCriticalTitle), t(.reactorCriticalBody))
+        case 1: return (t(.reactorElevatedTitle), t(.reactorElevatedBody))
+        default: return (t(.reactorOptimalTitle), t(.reactorOptimalBody))
         }
     }
-    
-    public var menuBarText: String {
+
+    private func computeMenuBarText(using s: SystemTelemetry.LocalStats) -> String {
         let coffeeEmoji = CoffeeManager.shared.isActive ? "☕️ " : ""
-        let (icon, _, _) = reactorStatus
-        let iconEmoji = icon == "flame.fill" ? "🔥" : (icon == "bolt.fill" ? "⚡" : "🟢")
-        
+        let level = Self.reactorLevel(for: s)
+        let iconEmoji = level == 2 ? "🔥" : (level == 1 ? "⚡" : "🟢")
+
         let serverPart: String
         if let server = activeServer {
-            let isOnline = (vps != nil && vps?.isOnline == true)
+            let isOnline = (vps?.isOnline == true)
             let sEmoji = isOnline ? "🟢" : "🔴"
             serverPart = " | \(sEmoji) \(server.name)"
         } else {
             serverPart = ""
         }
-        
+
         if isCompact {
-            return "\(coffeeEmoji)\(iconEmoji) \(Int(stats.ramPercent))% | 🔄 \(String(format: "%.1fG", stats.usedSwapGB))\(serverPart)"
+            return "\(coffeeEmoji)\(iconEmoji) \(Int(s.ramPercent))% | 🔄 \(String(format: "%.1fG", s.usedSwapGB))\(serverPart)"
         } else {
-            return "\(coffeeEmoji)\(iconEmoji) \(String(format: "%.1f", stats.usedRamGB))/\(Int(stats.totalRamGB))G | 💾 \(Int(stats.freeDiskGB))G | 🔄 \(String(format: "%.1fG", stats.usedSwapGB))\(serverPart)"
+            return "\(coffeeEmoji)\(iconEmoji) \(String(format: "%.1f", s.usedRamGB))/\(Int(s.totalRamGB))G | 💾 \(Int(s.freeDiskGB))G | 🔄 \(String(format: "%.1fG", s.usedSwapGB))\(serverPart)"
         }
     }
-    
-    public func refreshLocal() {
-        self.stats = SystemTelemetry.shared.fetchLocalStats()
-        let limit = LicenseManager.shared.isPro ? 5 : 3
-        self.hogs = SystemTelemetry.shared.fetchTopProcesses(limit: limit)
+
+    private func recomputeMenuBarText(using overrideStats: SystemTelemetry.LocalStats? = nil) {
+        let newText = computeMenuBarText(using: overrideStats ?? latestBackgroundStats)
+        if self.menuBarText != newText {
+            self.menuBarText = newText
+        }
     }
-    
+
+    // MARK: - Telemetry Refresh (Off-MainActor + Request Coalescing + Stale-Result Guard)
+
+    public func refreshLocal(forceDisk: Bool = false, includeProcesses: Bool? = nil) {
+        let scanProcesses = includeProcesses ?? isPopoverVisible
+        if isLocalRefreshing {
+            // Coalesce foreground/manual refreshes instead of dropping them
+            hasPendingLocalRefresh = true
+            pendingForceDisk = pendingForceDisk || forceDisk
+            pendingIncludeProcesses = pendingIncludeProcesses || scanProcesses
+            return
+        }
+        isLocalRefreshing = true
+
+        let limit = LicenseManager.shared.isPro ? 5 : 3
+
+        Task.detached(priority: .utility) {
+            let newStats = SystemTelemetry.shared.fetchLocalStats(forceDiskRefresh: forceDisk)
+            let newHogs: [ProcessHog]? = scanProcesses
+                ? SystemTelemetry.shared.fetchTopProcesses(limit: limit)
+                : nil
+
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.latestBackgroundStats = newStats
+                let newBarText = self.computeMenuBarText(using: newStats)
+
+                if self.isPopoverVisible || newBarText != self.menuBarText {
+                    if self.stats != newStats {
+                        self.stats = newStats
+                    }
+                }
+                if self.menuBarText != newBarText {
+                    self.menuBarText = newBarText
+                }
+                if let hogsResult = newHogs, self.hogs != hogsResult {
+                    self.hogs = hogsResult
+                }
+                self.isLocalRefreshing = false
+
+                if self.hasPendingLocalRefresh {
+                    let nextForce = self.pendingForceDisk
+                    let nextProcs = self.pendingIncludeProcesses
+                    self.hasPendingLocalRefresh = false
+                    self.pendingForceDisk = false
+                    self.pendingIncludeProcesses = false
+                    self.refreshLocal(forceDisk: nextForce, includeProcesses: nextProcs)
+                }
+            }
+        }
+    }
+
+    /// Pure stale-response guard preventing slow superseded VPS polls from overwriting active server state.
+    nonisolated public static func shouldAcceptVpsResult(
+        requestEpoch: UInt64,
+        currentEpoch: UInt64,
+        requestServerId: UUID,
+        activeServerId: UUID?
+    ) -> Bool {
+        return requestEpoch == currentEpoch && activeServerId == requestServerId
+    }
+
     public func refreshVps() {
+        vpsTask?.cancel()
+        vpsTask = nil
+        vpsRequestEpoch &+= 1
+        let epoch = vpsRequestEpoch
+
         guard LicenseManager.shared.isPro else {
-            self.vps = nil
+            if self.vps != nil { self.vps = nil }
+            if self.isVpsLoading { self.isVpsLoading = false }
+            recomputeMenuBarText()
             return
         }
         guard let server = activeServer else {
-            self.vps = nil
+            if self.vps != nil { self.vps = nil }
+            if self.isVpsLoading { self.isVpsLoading = false }
+            recomputeMenuBarText()
             return
         }
-        isVpsLoading = true
-        Task {
+
+        let targetServerId = server.id
+        if isPopoverVisible && !isVpsLoading {
+            isVpsLoading = true
+        }
+
+        vpsTask = Task { [weak self] in
             let res = await SystemTelemetry.shared.fetchVpsTelemetry(server: server)
-            self.vps = res
-            self.isVpsLoading = false
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                guard !Task.isCancelled, Self.shouldAcceptVpsResult(
+                    requestEpoch: epoch,
+                    currentEpoch: self.vpsRequestEpoch,
+                    requestServerId: targetServerId,
+                    activeServerId: self.activeServer?.id
+                ) else {
+                    if self.vpsRequestEpoch == epoch && self.isVpsLoading {
+                        self.isVpsLoading = false
+                    }
+                    return
+                }
+
+                if self.vps != res {
+                    self.vps = res
+                }
+                if self.isVpsLoading {
+                    self.isVpsLoading = false
+                }
+                self.recomputeMenuBarText()
+            }
         }
     }
-    
+
+    // MARK: - Status Toast Helper (Race-Free)
+
+    public func showStatus(_ message: String, duration: TimeInterval = 3.0) {
+        statusDismissTask?.cancel()
+        self.statusMessage = message
+        let nanos = UInt64(max(0.5, duration) * 1_000_000_000)
+        statusDismissTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: nanos)
+            guard !Task.isCancelled else { return }
+            self?.statusMessage = nil
+        }
+    }
+
+    private static func formatFreedMemory(mb: Double) -> String {
+        if mb >= 1024.0 {
+            return String(format: "%.1f GB", mb / 1024.0)
+        } else {
+            return String(format: "%.0f MB", mb)
+        }
+    }
+
+    // MARK: - VPS Server Persistence (Keychain-backed, Fail-Closed on Keychain Error)
+
     private func keychainPasswordKey(for id: UUID) -> String { "vps_\(id.uuidString)_password" }
     private func keychainApiKeyKey(for id: UUID) -> String { "vps_\(id.uuidString)_apikey" }
-    
+
     public func loadServers() {
         var needsMigrationSave = false
+        unloadedKeychainServerIds.removeAll()
         if let data = UserDefaults.standard.data(forKey: serversStorageKey),
            var decoded = try? JSONDecoder().decode([VpsServerConfig].self, from: data) {
             for i in decoded.indices {
                 let sid = decoded[i].id
-                // Migrate legacy plaintext password/apiKey into Keychain if present
                 if !decoded[i].password.isEmpty {
-                    KeychainHelper.save(key: keychainPasswordKey(for: sid), value: decoded[i].password)
-                    needsMigrationSave = true
-                } else if let kcPass = KeychainHelper.load(key: keychainPasswordKey(for: sid)) {
-                    decoded[i].password = kcPass
+                    if KeychainHelper.save(key: keychainPasswordKey(for: sid), value: decoded[i].password) {
+                        needsMigrationSave = true
+                    }
+                } else {
+                    switch KeychainHelper.loadResult(key: keychainPasswordKey(for: sid)) {
+                    case .found(let kcPass):
+                        decoded[i].password = kcPass
+                    case .notFound:
+                        break
+                    case .error:
+                        // Keychain locked/unavailable: never delete stored secret on later saveServers()
+                        unloadedKeychainServerIds.insert(sid)
+                    }
                 }
-                
+
                 if !decoded[i].apiKey.isEmpty {
-                    KeychainHelper.save(key: keychainApiKeyKey(for: sid), value: decoded[i].apiKey)
-                    needsMigrationSave = true
-                } else if let kcKey = KeychainHelper.load(key: keychainApiKeyKey(for: sid)) {
-                    decoded[i].apiKey = kcKey
+                    if KeychainHelper.save(key: keychainApiKeyKey(for: sid), value: decoded[i].apiKey) {
+                        needsMigrationSave = true
+                    }
+                } else {
+                    switch KeychainHelper.loadResult(key: keychainApiKeyKey(for: sid)) {
+                    case .found(let kcKey):
+                        decoded[i].apiKey = kcKey
+                    case .notFound:
+                        break
+                    case .error:
+                        unloadedKeychainServerIds.insert(sid)
+                    }
                 }
             }
             self.servers = decoded
             if needsMigrationSave {
-                self.saveServers()
+                _ = self.saveServers()
             }
         }
         if let savedIdStr = UserDefaults.standard.string(forKey: selectedServerStorageKey),
@@ -212,17 +621,48 @@ public final class AppState: ObservableObject {
             self.selectedServerId = self.servers.first?.id
         }
     }
-    
-    public func saveServers() {
-        // Persist secrets in Keychain and strip them before writing JSON to UserDefaults
-        let sanitized: [VpsServerConfig] = self.servers.map { srv in
-            KeychainHelper.save(key: keychainPasswordKey(for: srv.id), value: srv.password)
-            KeychainHelper.save(key: keychainApiKeyKey(for: srv.id), value: srv.apiKey)
+
+    @discardableResult
+    public func saveServers() -> Bool {
+        var sanitized: [VpsServerConfig] = []
+        sanitized.reserveCapacity(servers.count)
+
+        for srv in servers {
+            let preserveUnloaded = unloadedKeychainServerIds.contains(srv.id)
+            let pwOk: Bool
+            if preserveUnloaded && srv.password.isEmpty {
+                pwOk = true // Preserve locked Keychain item rather than wiping it
+            } else {
+                pwOk = KeychainHelper.save(key: keychainPasswordKey(for: srv.id), value: srv.password)
+            }
+
+            let keyOk: Bool
+            if preserveUnloaded && srv.apiKey.isEmpty {
+                keyOk = true
+            } else {
+                keyOk = KeychainHelper.save(key: keychainApiKeyKey(for: srv.id), value: srv.apiKey)
+            }
+
+            guard pwOk && keyOk else {
+                showStatus(
+                    language == .en
+                        ? "Keychain locked — credentials could not be saved"
+                        : "Pęk Kluczy zablokowany — nie zapisano poświadczeń",
+                    duration: 4.0
+                )
+                return false
+            }
+
+            if preserveUnloaded && (!srv.password.isEmpty || !srv.apiKey.isEmpty) {
+                unloadedKeychainServerIds.remove(srv.id)
+            }
+
             var copy = srv
             copy.password = ""
             copy.apiKey = ""
-            return copy
+            sanitized.append(copy)
         }
+
         if let data = try? JSONEncoder().encode(sanitized) {
             UserDefaults.standard.set(data, forKey: serversStorageKey)
         }
@@ -231,211 +671,142 @@ public final class AppState: ObservableObject {
         } else {
             UserDefaults.standard.removeObject(forKey: selectedServerStorageKey)
         }
+        return true
     }
-    
-    public func addOrUpdateServer(
-        id: UUID? = nil,
-        name: String,
-        connectionType: ServerConnectionType = .ssh,
-        host: String = "",
-        port: Int = 22,
-        user: String = "root",
-        authType: String = "password",
-        password: String = "",
-        keyPath: String = "~/.ssh/id_ed25519",
-        urlString: String = "",
-        apiKey: String = "",
-        isEnabled: Bool = true
-    ) {
-        let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let cleanHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallbackName = connectionType == .ssh
+
+    public func addOrUpdateServer(config: VpsServerConfig, targetId: UUID? = nil) {
+        let cleanName = config.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanHost = config.host.trimmingCharacters(in: .whitespacesAndNewlines)
+        let fallbackName = config.connectionType == .ssh
             ? (cleanHost.isEmpty ? (language == .en ? "SSH Server" : "Serwer SSH") : cleanHost)
             : (language == .en ? "HTTP Server" : "Serwer HTTP")
         let finalName = cleanName.isEmpty ? fallbackName : cleanName
-        
-        let newConfig = VpsServerConfig(
-            id: id ?? UUID(),
+
+        let normalized = VpsServerConfig(
+            id: targetId ?? config.id,
             name: finalName,
-            connectionType: connectionType,
+            connectionType: config.connectionType,
             host: cleanHost,
-            port: port,
-            user: user.trimmingCharacters(in: .whitespacesAndNewlines),
-            authType: authType,
-            password: password,
-            keyPath: keyPath.trimmingCharacters(in: .whitespacesAndNewlines),
-            urlString: urlString.trimmingCharacters(in: .whitespacesAndNewlines),
-            apiKey: apiKey.trimmingCharacters(in: .whitespacesAndNewlines),
-            isEnabled: isEnabled
+            port: (1...65535).contains(config.port) ? config.port : 22,
+            user: config.user.trimmingCharacters(in: .whitespacesAndNewlines),
+            authType: config.authType,
+            password: config.password,
+            keyPath: config.keyPath.trimmingCharacters(in: .whitespacesAndNewlines),
+            urlString: config.urlString.trimmingCharacters(in: .whitespacesAndNewlines),
+            apiKey: config.apiKey.trimmingCharacters(in: .whitespacesAndNewlines),
+            isEnabled: config.isEnabled
         )
-        
-        if let targetId = id, let idx = servers.firstIndex(where: { $0.id == targetId }) {
-            servers[idx] = newConfig
+
+        if let existingId = targetId, let idx = servers.firstIndex(where: { $0.id == existingId }) {
+            servers[idx] = normalized
         } else {
-            servers.append(newConfig)
-            selectedServerId = newConfig.id
+            servers.append(normalized)
+            selectedServerId = normalized.id
         }
-        saveServers()
+        _ = saveServers()
+        syncVpsTimer()
+        recomputeMenuBarText()
         refreshVps()
     }
-    
+
     public func deleteServer(id: UUID) {
         KeychainHelper.delete(key: keychainPasswordKey(for: id))
         KeychainHelper.delete(key: keychainApiKeyKey(for: id))
         servers.removeAll(where: { $0.id == id })
         if selectedServerId == id {
             selectedServerId = servers.first?.id
+            self.vps = nil
         }
-        saveServers()
+        _ = saveServers()
+        syncVpsTimer()
+        recomputeMenuBarText()
         refreshVps()
     }
-    
+
     public func selectServer(id: UUID) {
+        guard selectedServerId != id else { return }
         selectedServerId = id
-        saveServers()
+        self.vps = nil
+        _ = saveServers()
+        syncVpsTimer()
+        recomputeMenuBarText()
         refreshVps()
     }
-    
-    public func applyMagicPaste(_ raw: String) {
-        let parsed = SshInputParser.parse(raw)
-        self.inputServerHost = parsed.host
-        if let u = parsed.user {
-            self.inputServerUser = u
-        } else if self.inputServerUser.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            self.inputServerUser = "root"
-        }
-        if let p = parsed.port {
-            self.inputServerPort = "\(p)"
-        }
-        if let k = parsed.keyPath {
-            self.inputServerKeyPath = k
-            self.inputServerAuthType = "key"
-        }
-        self.lastTestFailed = false
+
+    public func cancelServerForm() {
+        serverTestTask?.cancel()
+        serverTestTask = nil
+        serverForm.cancelEdit()
     }
-    
-    private func buildDraftServerConfig(resolvedName: String? = nil) -> VpsServerConfig {
-        let preferredName = inputServerName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let finalName = preferredName.isEmpty ? (resolvedName ?? "") : preferredName
-        return VpsServerConfig(
-            id: editingServerId ?? UUID(),
-            name: finalName,
-            connectionType: inputServerConnectionType,
-            host: inputServerHost.trimmingCharacters(in: .whitespacesAndNewlines),
-            port: Int(inputServerPort) ?? 22,
-            user: inputServerUser.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "root" : inputServerUser.trimmingCharacters(in: .whitespacesAndNewlines),
-            authType: inputServerAuthType,
-            password: inputServerPassword,
-            keyPath: inputServerKeyPath.trimmingCharacters(in: .whitespacesAndNewlines),
-            urlString: inputServerUrl.trimmingCharacters(in: .whitespacesAndNewlines),
-            apiKey: inputServerKey.trimmingCharacters(in: .whitespacesAndNewlines)
-        )
+
+    public func startAddServerForm() {
+        serverTestTask?.cancel()
+        serverTestTask = nil
+        serverForm.resetForAdd()
     }
-    
-    public func testServer(server: VpsServerConfig) async -> (success: Bool, message: String, telemetry: VpsTelemetry?) {
-        self.isTestingServer = true
-        self.lastTestFailed = false
-        self.serverTestMessage = t(.testingConnection)
-        let result = await SystemTelemetry.shared.testServerConnection(server: server, lang: language)
-        self.isTestingServer = false
-        self.lastTestFailed = !result.success
-        self.serverTestMessage = (result.success ? "🟢 " : "🔴 ") + result.message
-        return result
+
+    public func startEditServerForm(_ server: VpsServerConfig) {
+        serverTestTask?.cancel()
+        serverTestTask = nil
+        serverForm.populateForEdit(server)
     }
-    
-    public func connectAndSaveServer() async -> Bool {
-        let draft = buildDraftServerConfig()
-        let result = await testServer(server: draft)
-        guard result.success else { return false }
-        
-        let autoName = result.telemetry?.hostname
-        let finalName = inputServerName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? (autoName ?? draft.host)
-            : inputServerName
-        
-        addOrUpdateServer(
-            id: editingServerId,
-            name: finalName,
-            connectionType: draft.connectionType,
-            host: draft.host,
-            port: draft.port,
-            user: draft.user,
-            authType: draft.authType,
-            password: draft.password,
-            keyPath: draft.keyPath,
-            urlString: draft.urlString,
-            apiKey: draft.apiKey
-        )
-        if let tele = result.telemetry {
-            self.vps = tele
+
+    /// Pure TOCTOU guard: accepts async test completion only if the form session epoch has not advanced.
+    nonisolated public static func shouldCommitFormSession(capturedEpoch: UInt64, currentEpoch: UInt64) -> Bool {
+        return capturedEpoch == currentEpoch
+    }
+
+    public func connectAndSaveServer() {
+        serverTestTask?.cancel()
+
+        // Snapshot all form values + monotonic session epoch BEFORE awaiting network/SSH I/O
+        let capturedEpoch = serverForm.formSessionEpoch
+        let capturedEditingId = serverForm.editingServerId
+        let capturedName = serverForm.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let draft = serverForm.buildDraftConfig()
+
+        serverForm.isTesting = true
+        serverForm.lastTestFailed = false
+        serverForm.testMessage = t(.testingConnection)
+
+        let lang = self.language
+        serverTestTask = Task { [weak self] in
+            let result = await SystemTelemetry.shared.testServerConnection(server: draft, lang: lang)
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                guard !Task.isCancelled,
+                      Self.shouldCommitFormSession(capturedEpoch: capturedEpoch, currentEpoch: self.serverForm.formSessionEpoch) else {
+                    return
+                }
+
+                self.serverForm.isTesting = false
+                self.serverForm.lastTestFailed = !result.success
+                self.serverForm.testMessage = (result.success ? "🟢 " : "🔴 ") + result.message
+                guard result.success else { return }
+
+                var resolvedConfig = draft
+                let autoName = result.telemetry?.hostname
+                resolvedConfig.name = capturedName.isEmpty ? (autoName ?? draft.host) : capturedName
+
+                self.addOrUpdateServer(config: resolvedConfig, targetId: capturedEditingId)
+                if LicenseManager.shared.isPro, let tele = result.telemetry {
+                    self.vps = tele
+                    self.recomputeMenuBarText()
+                }
+                self.serverForm.cancelEdit()
+            }
         }
-        self.editingServerId = nil
-        self.isShowingAddServer = false
-        self.lastTestFailed = false
-        return true
     }
-    
+
     public func saveCurrentServerIgnoringTest() {
-        let draft = buildDraftServerConfig()
-        addOrUpdateServer(
-            id: editingServerId,
-            name: draft.name,
-            connectionType: draft.connectionType,
-            host: draft.host,
-            port: draft.port,
-            user: draft.user,
-            authType: draft.authType,
-            password: draft.password,
-            keyPath: draft.keyPath,
-            urlString: draft.urlString,
-            apiKey: draft.apiKey
-        )
-        cancelServerEdit()
+        let targetId = serverForm.editingServerId
+        let draft = serverForm.buildDraftConfig()
+        addOrUpdateServer(config: draft, targetId: targetId)
+        cancelServerForm()
     }
-    
-    public func startAddServer() {
-        self.editingServerId = nil
-        self.inputServerConnectionType = .ssh
-        self.inputServerQuickConnect = ""
-        self.inputServerName = ""
-        self.inputServerHost = ""
-        self.inputServerPort = "22"
-        self.inputServerUser = "root"
-        self.inputServerAuthType = "password"
-        self.inputServerPassword = ""
-        self.inputServerKeyPath = SshInputParser.discoverLocalSshKeys().first ?? "~/.ssh/id_ed25519"
-        self.inputServerUrl = ""
-        self.inputServerKey = ""
-        self.isShowingAddServer = true
-        self.serverTestMessage = nil
-        self.lastTestFailed = false
-    }
-    
-    public func startEditServer(server: VpsServerConfig) {
-        self.editingServerId = server.id
-        self.inputServerConnectionType = server.connectionType
-        self.inputServerName = server.name
-        self.inputServerHost = server.host
-        self.inputServerPort = "\(server.port)"
-        self.inputServerUser = server.user
-        self.inputServerQuickConnect = server.port == 22 ? "\(server.user)@\(server.host)" : "ssh -p \(server.port) \(server.user)@\(server.host)"
-        self.inputServerAuthType = server.authType
-        self.inputServerPassword = server.password
-        self.inputServerKeyPath = server.keyPath.isEmpty ? "~/.ssh/id_ed25519" : server.keyPath
-        self.inputServerUrl = server.urlString
-        self.inputServerKey = server.apiKey
-        self.isShowingAddServer = true
-        self.serverTestMessage = nil
-        self.lastTestFailed = false
-    }
-    
-    public func cancelServerEdit() {
-        self.editingServerId = nil
-        self.isShowingAddServer = false
-        self.serverTestMessage = nil
-        self.lastTestFailed = false
-    }
-    
+
+    // MARK: - Actions
+
     public func killHog(pid: Int32, name: String, force: Bool) {
         guard LicenseManager.shared.isPro else {
             LicenseManager.shared.showActivationSheet = true
@@ -443,126 +814,172 @@ public final class AppState: ObservableObject {
         }
         let ok = SystemTelemetry.shared.killProcess(pid: pid, force: force)
         if ok {
-            self.statusMessage = language == .en ? "Terminated \(name) (PID: \(pid))" : "Zabito \(name) (PID: \(pid))"
+            showStatus(language == .en ? "Terminated \(name) (PID: \(pid))" : "Zabito \(name) (PID: \(pid))")
         } else {
-            self.statusMessage = language == .en ? "Permission denied for PID \(pid)" : "Brak uprawnień do zabicia PID \(pid)"
+            showStatus(language == .en ? "Permission denied for PID \(pid)" : "Brak uprawnień do zabicia PID \(pid)")
         }
-        self.refreshLocal()
-        
-        Task {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            self.statusMessage = nil
-        }
+        refreshLocal(forceDisk: false, includeProcesses: true)
     }
-    
+
     public func purgeMemory() {
         guard LicenseManager.shared.isPro else {
             LicenseManager.shared.showActivationSheet = true
             return
         }
-        Task {
+        guard activeMaintenanceAction == nil else { return }
+        activeMaintenanceAction = .flushCache
+
+        let lang = self.language
+        Task.detached(priority: .userInitiated) {
             let freedMB = SystemTelemetry.shared.purgeInactiveMemory()
-            if freedMB >= 1024.0 {
-                self.statusMessage = language == .en ? String(format: "Purged cache (freed %.1f GB)", freedMB / 1024.0) : String(format: "Wyczyszczono cache (zwolniono %.1f GB)", freedMB / 1024.0)
-            } else if freedMB > 30.0 {
-                self.statusMessage = language == .en ? String(format: "Purged cache (freed %.0f MB)", freedMB) : String(format: "Wyczyszczono cache (zwolniono %.0f MB)", freedMB)
-            } else {
-                self.statusMessage = language == .en ? "Memory cache is optimal (sync)" : "Pamięć podręczna jest optymalna (sync)"
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.activeMaintenanceAction = nil
+                if freedMB > 30.0 {
+                    let formatted = Self.formatFreedMemory(mb: freedMB)
+                    self.showStatus(
+                        lang == .en ? "Purged cache (freed \(formatted))" : "Wyczyszczono cache (zwolniono \(formatted))",
+                        duration: 3.5
+                    )
+                } else {
+                    self.showStatus(
+                        lang == .en ? "Memory cache is optimal (sync)" : "Pamięć podręczna jest optymalna (sync)",
+                        duration: 3.5
+                    )
+                }
+                self.refreshLocal(forceDisk: true, includeProcesses: true)
             }
-            self.refreshLocal()
-            
-            try? await Task.sleep(nanoseconds: 3_500_000_000)
-            self.statusMessage = nil
         }
     }
-    
+
     public func unloadAIModels() {
         guard LicenseManager.shared.isPro else {
             LicenseManager.shared.showActivationSheet = true
             return
         }
-        Task {
-            // 1. Graceful Ollama API unload
+        guard activeMaintenanceAction == nil else { return }
+        activeMaintenanceAction = .purgeVram
+
+        let lang = self.language
+        Task.detached(priority: .userInitiated) {
             let ollamaCount = await SystemTelemetry.shared.unloadOllamaModels()
-            
-            // 2. Kill hanging / orphan Metal & AI runners
             let killedRunners = SystemTelemetry.shared.killHangingMetalRunners()
-            
-            // 3. Purge inactive Unified Memory / Metal buffer cache
             let freedMB = SystemTelemetry.shared.purgeInactiveMemory()
-            
-            var details: [String] = []
-            if ollamaCount > 0 {
-                details.append(language == .en ? "Unloaded \(ollamaCount) Ollama models" : "Wyładowano \(ollamaCount) modeli Ollama")
-            }
-            if !killedRunners.isEmpty {
-                let unique = Array(Set(killedRunners))
-                let label = language == .en ? "Killed \(killedRunners.count) Metal runners" : "Ubito \(killedRunners.count) runnerów Metal"
-                details.append("\(label) (\(unique.prefix(2).joined(separator: ", ")))")
-            }
-            if freedMB > 30.0 {
-                if freedMB >= 1024.0 {
-                    details.append(language == .en ? String(format: "Freed %.1f GB memory", freedMB / 1024.0) : String(format: "Zwolniono %.1f GB pamięci", freedMB / 1024.0))
-                } else {
-                    details.append(language == .en ? String(format: "Freed %.0f MB memory", freedMB) : String(format: "Zwolniono %.0f MB pamięci", freedMB))
+
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.activeMaintenanceAction = nil
+
+                var details: [String] = []
+                if ollamaCount > 0 {
+                    details.append(lang == .en ? "Unloaded \(ollamaCount) Ollama models" : "Wyładowano \(ollamaCount) modeli Ollama")
                 }
+                if !killedRunners.isEmpty {
+                    let unique = Array(Set(killedRunners)).sorted()
+                    let label = lang == .en ? "Killed \(killedRunners.count) Metal runners" : "Ubito \(killedRunners.count) runnerów Metal"
+                    details.append("\(label) (\(unique.prefix(2).joined(separator: ", ")))")
+                }
+                if freedMB > 30.0 {
+                    let formatted = Self.formatFreedMemory(mb: freedMB)
+                    details.append(lang == .en ? "Freed \(formatted) memory" : "Zwolniono \(formatted) pamięci")
+                }
+
+                if details.isEmpty {
+                    self.showStatus(
+                        lang == .en ? "Unified Memory & VRAM optimal" : "Pamięć Unified i VRAM zoptymalizowane",
+                        duration: 3.5
+                    )
+                } else {
+                    self.showStatus(details.joined(separator: " • "), duration: 3.5)
+                }
+
+                self.refreshLocal(forceDisk: true, includeProcesses: true)
             }
-            
-            if details.isEmpty {
-                self.statusMessage = language == .en ? "Unified Memory & VRAM optimal" : "Pamięć Unified i VRAM zoptymalizowane"
-            } else {
-                self.statusMessage = details.joined(separator: " • ")
-            }
-            
-            self.refreshLocal()
-            
-            try? await Task.sleep(nanoseconds: 3_500_000_000)
-            self.statusMessage = nil
         }
     }
-    
+
     public func toggleCoffee(duration: CoffeeDuration = .indefinite) {
         guard LicenseManager.shared.isPro else {
             LicenseManager.shared.showActivationSheet = true
             return
         }
-        CoffeeManager.shared.toggle(duration: duration)
-        if CoffeeManager.shared.isActive {
-            self.statusMessage = language == .en ? "Coffee Mode Active (Display Awake)" : "Tryb Kawki Aktywny (Ekran nie zaśnie)"
-        } else if let guardMsg = CoffeeManager.shared.guardAlertMessage {
-            self.statusMessage = guardMsg
-        } else {
-            self.statusMessage = language == .en ? "Coffee Mode Disabled" : "Tryb Kawki Wyłączony"
+        CoffeeManager.shared.toggle(duration: duration, lang: language)
+        reportCoffeeStatus()
+    }
+
+    public func startCoffee(duration: CoffeeDuration) {
+        guard LicenseManager.shared.isPro else {
+            LicenseManager.shared.showActivationSheet = true
+            return
         }
-        Task {
-            try? await Task.sleep(nanoseconds: 3_000_000_000)
-            self.statusMessage = nil
+        _ = CoffeeManager.shared.start(duration: duration, lang: language)
+        reportCoffeeStatus()
+    }
+
+    public func stopCoffee() {
+        CoffeeManager.shared.stop()
+        reportCoffeeStatus()
+    }
+
+    private func reportCoffeeStatus() {
+        if CoffeeManager.shared.isActive {
+            showStatus(language == .en ? "Coffee Mode Active (Display Awake)" : "Tryb Kawki Aktywny (Ekran nie zaśnie)")
+        } else if let guardMsg = CoffeeManager.shared.guardAlertMessage {
+            showStatus(guardMsg, duration: 4.0)
+        } else {
+            showStatus(language == .en ? "Coffee Mode Disabled" : "Tryb Kawki Wyłączony")
         }
     }
-    
+
+    public func toggleAwdl() {
+        setAwdl(enabled: !AwdlGuardManager.shared.isAwdlUp)
+    }
+
+    public func setAwdl(enabled: Bool) {
+        AwdlGuardManager.shared.setAwdl(enabled: enabled) { [weak self] outcome in
+            guard let self else { return }
+            switch outcome {
+            case .updated(let isAwdlUp):
+                self.showStatus(
+                    !isAwdlUp
+                        ? (self.language == .en ? "awdl0 disabled (Gaming Wi-Fi)" : "awdl0 wyłączony (Gaming Wi-Fi)")
+                        : (self.language == .en ? "awdl0 restored (AirDrop active)" : "awdl0 przywrócony (AirDrop aktywny)")
+                )
+            case .canceled, .busy:
+                break
+            case .failed(let err):
+                self.showStatus("AWDL: \(err)", duration: 4.0)
+            }
+        }
+    }
+
+    public func copyAwdlServiceCommand() {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString("sudo brew services start arielkap/tap/awdl-guard", forType: .string)
+        showStatus(t(.commandCopied).replacingOccurrences(of: "🟢 ", with: ""))
+    }
+
     public func toggleLaunchAtLogin() {
         if #available(macOS 13.0, *) {
             do {
                 if SMAppService.mainApp.status == .enabled {
                     try SMAppService.mainApp.unregister()
                     self.launchAtLogin = false
-                    self.statusMessage = language == .en ? "Launch at login disabled" : "Wyłączono autostart"
+                    showStatus(language == .en ? "Launch at login disabled" : "Wyłączono autostart")
                 } else {
                     try SMAppService.mainApp.register()
                     self.launchAtLogin = true
-                    self.statusMessage = language == .en ? "Launch at login enabled" : "Włączono autostart przy logowaniu"
+                    showStatus(language == .en ? "Launch at login enabled" : "Włączono autostart przy logowaniu")
                 }
             } catch {
-                self.statusMessage = "\(language == .en ? "Launch at login" : "Autostart"): \(error.localizedDescription)"
-            }
-            Task {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                self.statusMessage = nil
+                showStatus("\(language == .en ? "Launch at login" : "Autostart"): \(error.localizedDescription)")
             }
         }
     }
-    
+
     public func quitApp() {
+        SystemTelemetry.cleanupActiveResources()
         NSApplication.shared.terminate(nil)
     }
 }
