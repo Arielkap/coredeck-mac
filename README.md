@@ -73,7 +73,7 @@ brew install --cask coredeck
 
 ### Option 2: Direct Signed DMG
 Download from the official page: **[https://armako.co.uk/coredeck/](https://armako.co.uk/coredeck/)**
-* **[CoreDeck-Installer.dmg](https://armako.co.uk/coredeck/CoreDeck-Installer.dmg)** (2.9 MB, Apple Silicon Native)
+* **[CoreDeck-Installer.dmg](https://github.com/Arielkap/coredeck-mac/releases/download/v2.3.0/CoreDeck-Installer.dmg)** (2.9 MB, Apple Silicon Native)
 * SHA256: `b12ac59e916c76e27019bb6fd8d5d30ace8343206365bd806b88565fa0ca140d`
 
 ---

@@ -13,6 +13,7 @@ from typing import Dict, List, Tuple
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEBSITE_DIR = ROOT_DIR / "website"
 BASE_URL = "https://armako.co.uk/coredeck"
+DMG_DOWNLOAD_URL = "https://github.com/Arielkap/coredeck-mac/releases/download/v2.3.0/CoreDeck-Installer.dmg"
 PROMO_STRIPE_URL = "https://buy.stripe.com/fZu8wQ3zLaEk1gqgRh3AY03"
 REGULAR_STRIPE_URL = "https://buy.stripe.com/bJecN68U58wc8IS1Wn3AY01"
 
@@ -242,7 +243,7 @@ def _render_json_ld(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
                 "operatingSystem": "macOS 13.0+ (Apple Silicon)",
                 "softwareVersion": "2.3.0",
                 "url": f"{BASE_URL}/",
-                "downloadUrl": f"{BASE_URL}/CoreDeck-Installer.dmg",
+                "downloadUrl": DMG_DOWNLOAD_URL,
                 "offers": {
                     "@type": "Offer",
                     "price": "14.99",
@@ -383,7 +384,7 @@ def _render_page(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
         <span class="text-[10px] font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 px-1.5 py-0.5 rounded-full">v2.3</span>
       </a>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
-        <a href="../CoreDeck-Installer.dmg" download class="text-xs font-mono font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
+        <a href="{DMG_DOWNLOAD_URL}" class="text-xs font-mono font-semibold px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200">
           Download DMG
         </a>
         <a id="headerProBtn" href="{PROMO_STRIPE_URL}" class="text-xs font-mono font-bold px-3 py-2 rounded-lg bg-gradient-to-r from-yellow-400 to-amber-500 text-black">
@@ -413,7 +414,7 @@ def _render_page(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
         {html.escape(spec.subtitle)}
       </p>
       <div class="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-        <a href="../CoreDeck-Installer.dmg" download class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-sm">
+        <a href="{DMG_DOWNLOAD_URL}" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-bold text-sm">
           Download Free DMG (2.9 MB)
         </a>
         <a id="heroProBtn" href="{PROMO_STRIPE_URL}" class="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-yellow-400 text-black font-extrabold text-sm">
@@ -473,7 +474,7 @@ def _render_page(spec: SeoPageSpec, all_specs: List[SeoPageSpec]) -> str:
       </div>
       <div class="flex flex-wrap items-center justify-center gap-4">
         <a href="../" class="hover:text-cyan-400">CoreDeck Home</a>
-        <a href="../CoreDeck-Installer.dmg" download class="hover:text-cyan-400">Download DMG</a>
+        <a href="{DMG_DOWNLOAD_URL}" class="hover:text-cyan-400">Download DMG</a>
         <a href="../privacy.html" class="hover:text-cyan-400">Privacy Policy</a>
         <a href="../terms.html" class="hover:text-cyan-400">Terms of Service</a>
         <a href="https://armako.co.uk" class="hover:text-cyan-400">Armako.co.uk</a>
